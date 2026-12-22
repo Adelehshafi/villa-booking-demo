@@ -1,0 +1,47 @@
+{
+  "note": "Shared by the PHP and TypeScript test suites, so the live estimate and the charged amount can never drift apart. Amounts are Toman.",
+  "property": {
+    "base_capacity": 6,
+    "max_extra_guests": 4,
+    "base_price": 4800000,
+    "weekend_price": 7200000,
+    "extra_guest_fee": 450000,
+    "cleaning_fee": 600000,
+    "damage_deposit": 3000000
+  },
+  "holidays": { "2027-02-11": 8900000 },
+  "voucher": { "code": "VILLA1405", "percent": 10, "max_discount": 2000000 },
+  "cases": [
+    {
+      "name": "two weekdays, check-out on Wednesday is not charged",
+      "check_in": "2027-01-04", "check_out": "2027-01-06", "guests": 4, "voucher": false,
+      "expect": { "nights_count": 2, "regular": { "count": 2, "amount": 9600000 }, "peak": { "count": 0, "amount": 0 }, "extra_guests_fee": 0, "discount": 0, "stay_total": 10200000, "grand_total": 13200000, "pay_now": 5100000, "pay_at_check_in": 8100000 }
+    },
+    {
+      "name": "Wednesday and Thursday nights use the weekend rate",
+      "check_in": "2027-01-06", "check_out": "2027-01-08", "guests": 6, "voucher": false,
+      "expect": { "nights_count": 2, "regular": { "count": 0, "amount": 0 }, "peak": { "count": 2, "amount": 14400000 }, "extra_guests_fee": 0, "discount": 0, "stay_total": 15000000, "grand_total": 18000000, "pay_now": 7500000, "pay_at_check_in": 10500000 }
+    },
+    {
+      "name": "mixed nights, extra guests, voucher capped at its maximum",
+      "check_in": "2027-01-05", "check_out": "2027-01-08", "guests": 8, "voucher": true,
+      "expect": { "nights_count": 3, "regular": { "count": 1, "amount": 4800000 }, "peak": { "count": 2, "amount": 14400000 }, "extra_guests_fee": 2700000, "discount": 2000000, "stay_total": 20500000, "grand_total": 23500000, "pay_now": 10250000, "pay_at_check_in": 13250000 }
+    },
+    {
+      "name": "voucher below its cap does not discount cleaning",
+      "check_in": "2027-01-04", "check_out": "2027-01-06", "guests": 4, "voucher": true,
+      "expect": { "nights_count": 2, "regular": { "count": 2, "amount": 9600000 }, "peak": { "count": 0, "amount": 0 }, "extra_guests_fee": 0, "discount": 960000, "stay_total": 9240000, "grand_total": 12240000, "pay_now": 4620000, "pay_at_check_in": 7620000 }
+    },
+    {
+      "name": "a holiday rate wins over the weekend rate",
+      "check_in": "2027-02-11", "check_out": "2027-02-13", "guests": 2, "voucher": false,
+      "expect": { "nights_count": 2, "regular": { "count": 1, "amount": 4800000 }, "peak": { "count": 1, "amount": 8900000 }, "extra_guests_fee": 0, "discount": 0, "stay_total": 14300000, "grand_total": 17300000, "pay_now": 7150000, "pay_at_check_in": 10150000 }
+    },
+    {
+      "name": "the upfront half is rounded up to a whole thousand",
+      "property": { "base_price": 4800333 },
+      "check_in": "2027-01-04", "check_out": "2027-01-05", "guests": 1, "voucher": false,
+      "expect": { "nights_count": 1, "regular": { "count": 1, "amount": 4800333 }, "peak": { "count": 0, "amount": 0 }, "extra_guests_fee": 0, "discount": 0, "stay_total": 5400333, "grand_total": 8400333, "pay_now": 2701000, "pay_at_check_in": 5699333 }
+    }
+  ]
+}
