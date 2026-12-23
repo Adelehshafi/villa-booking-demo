@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { browserTransport } from "@/lib/api/client";
 import { createSimulator } from "@/lib/api/simulator";
+import { LanguageRoot } from "./language-root";
 import { PhotoProvider, type PhotoProps } from "./photo";
 import { VillaPage } from "./villa-page";
 
@@ -17,8 +18,10 @@ const renderPhoto = (props: PhotoProps) => <NextPhoto {...props} />;
 export function NextVilla({ live }: { live: boolean }) {
   const [simulator] = useState(() => (live ? null : createSimulator()));
   return (
-    <PhotoProvider value={renderPhoto}>
-      <VillaPage transport={simulator?.transport ?? browserTransport} simulator={simulator} />
-    </PhotoProvider>
+    <LanguageRoot>
+      <PhotoProvider value={renderPhoto}>
+        <VillaPage transport={simulator?.transport ?? browserTransport} simulator={simulator} />
+      </PhotoProvider>
+    </LanguageRoot>
   );
 }

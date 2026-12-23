@@ -52,7 +52,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('adults');
             $table->unsignedTinyInteger('children');
             $table->string('guest_name');
-            $table->string('guest_phone', 11);
+            $table->string('guest_phone', 16);
             $table->json('quote');
             $table->unsignedBigInteger('grand_total');
             $table->string('status', 10)->index();

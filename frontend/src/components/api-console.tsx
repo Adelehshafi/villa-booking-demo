@@ -3,26 +3,28 @@
 import { Bug, ChevronDown, ExternalLink, LoaderCircle, Terminal, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Exchange } from "@/lib/api/client";
-import { BUGS, legacyNightsTotal } from "@/lib/bugs";
-import { fa, toman } from "@/lib/format";
+import { bugs, legacyNightsTotal } from "@/lib/bugs";
+import { counted, money } from "@/lib/format";
+import { T } from "@/lib/lang";
 import type { BookingState, ScenarioName } from "@/lib/use-booking";
 
-const SCENARIOS: { name: ScenarioName; status: string; title: string; text: string }[] = [
-  { name: "race", status: "409", title: "تداخل رزرو هم‌زمان", text: "مهمان دیگری درست قبل از شما همین تاریخ را می‌گیرد." },
-  { name: "validation", status: "422", title: "تاریخ نامعتبر", text: "تاریخ خروج قبل از تاریخ ورود فرستاده می‌شود." },
-  { name: "csrf", status: "419", title: "انقضای توکن", text: "توکن وسط کار منقضی می‌شود و باید بی‌صدا تازه شود." },
-  { name: "session", status: "401", title: "پایان نشست میزبان", text: "ورود دوباره لازم است، بدون از دست رفتن درخواست." },
-  { name: "price", status: "409", title: "تغییر قیمت هنگام رزرو", text: "میزبان قیمت را عوض می‌کند و شما مبلغ قدیمی را دارید." },
-  { name: "lost", status: "قطع", title: "گم شدن پاسخ سرور", text: "رزرو ثبت می‌شود ولی پاسخ نمی‌رسد؛ نباید دوبار ثبت شود." },
+const scenarios = (): { name: ScenarioName; status: string; title: string; text: string }[] => [
+  { name: "race", status: "409", title: T("Simultaneous booking conflict", "تداخل رزرو هم‌زمان"), text: T("Another guest books the same dates just before you.", "مهمان دیگری درست قبل از شما همین تاریخ را می‌گیرد.") },
+  { name: "validation", status: "422", title: T("Invalid dates", "تاریخ نامعتبر"), text: T("The check-out date is sent before the check-in date.", "تاریخ خروج قبل از تاریخ ورود فرستاده می‌شود.") },
+  { name: "csrf", status: "419", title: T("Expired token", "انقضای توکن"), text: T("The token expires midway and has to be refreshed silently.", "توکن وسط کار منقضی می‌شود و باید بی‌صدا تازه شود.") },
+  { name: "session", status: "401", title: T("Host session ended", "پایان نشست میزبان"), text: T("The host must sign in again without losing the request.", "ورود دوباره لازم است، بدون از دست رفتن درخواست.") },
+  { name: "price", status: "409", title: T("Price change during booking", "تغییر قیمت هنگام رزرو"), text: T("The host changes the price while you still see the old total.", "میزبان قیمت را عوض می‌کند و شما مبلغ قدیمی را دارید.") },
+  { name: "lost", status: T("Lost", "قطع"), title: T("Lost server response", "گم شدن پاسخ سرور"), text: T("The booking is saved, but the response never arrives. It must not be saved twice.", "رزرو ثبت می‌شود ولی پاسخ نمی‌رسد؛ نباید دوبار ثبت شود.") },
 ];
 
-const TABS = [
-  { id: "live", label: "خطاها و درخواست‌ها" },
-  { id: "bugs", label: "کد قبل و بعد" },
-] as const;
+type TabId = "live" | "bugs";
+const tabs = (): { id: TabId; label: string }[] => [
+  { id: "live", label: T("Errors and requests", "خطاها و درخواست‌ها") },
+  { id: "bugs", label: T("Code before and after", "کد قبل و بعد") },
+];
 
 export function ApiConsole({ state, open, onToggle }: { state: BookingState; open: boolean; onToggle: () => void }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("live");
+  const [tab, setTab] = useState<TabId>("live");
 
   if (!open) {
     return (
@@ -32,23 +34,23 @@ export function ApiConsole({ state, open, onToggle }: { state: BookingState; ope
         className="fixed bottom-24 start-4 z-30 flex min-h-12 items-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-white shadow-lift transition-transform hover:-translate-y-0.5 lg:bottom-5"
       >
         <Terminal className="size-5" aria-hidden />
-        <span className="sm:hidden">کنسول API</span>
-        <span className="max-sm:hidden">کنسول شبیه‌ساز API لاراول و لاگ خطاها</span>
+        <span className="sm:hidden">{T("API console", "کنسول API")}</span>
+        <span className="max-sm:hidden">{T("Laravel API simulator and error log", "کنسول شبیه‌ساز API لاراول و لاگ خطاها")}</span>
       </button>
     );
   }
 
   return (
-    <section data-console aria-label="کنسول API" className="fixed inset-x-0 bottom-0 z-40 flex h-(--console-height) animate-rise flex-col rounded-t-2xl bg-night text-slate-100 shadow-lift">
+    <section data-console aria-label={T("API console", "کنسول API")} className="fixed inset-x-0 bottom-0 z-40 flex h-(--console-height) animate-rise flex-col rounded-t-2xl bg-night text-slate-100 shadow-lift">
       <header className="flex items-center gap-1 border-b border-night-line px-3 sm:px-5">
-        <div role="tablist" aria-label="بخش‌های کنسول" className="flex flex-1">
-          {TABS.map(({ id, label }) => (
+        <div role="tablist" aria-label={T("Console sections", "بخش‌های کنسول")} className="flex flex-1">
+          {tabs().map(({ id, label }) => (
             <button key={id} type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={tab === id} onClick={() => setTab(id)} className="min-h-12 border-b-2 border-transparent px-3 text-sm font-semibold text-slate-300 hover:text-white aria-selected:border-emerald-400 aria-selected:text-white">
               {label}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onToggle} aria-label="بستن کنسول" className="grid size-11 place-items-center rounded-full hover:bg-white/10">
+        <button type="button" onClick={onToggle} aria-label={T("Close console", "بستن کنسول")} className="grid size-11 place-items-center rounded-full hover:bg-white/10">
           <X className="size-5" aria-hidden />
         </button>
       </header>
@@ -66,9 +68,9 @@ function LiveTab({ state }: { state: BookingState }) {
       <div className="border-night-line p-4 lg:overflow-y-auto lg:border-e">
         {state.hasSimulator ? (
           <>
-            <p className="mb-3 text-xs text-slate-300">هر دکمه یک خطای واقعی در سرور شبیه‌سازی‌شده می‌سازد. واکنش صفحه و درخواست‌ها را ببینید.</p>
+            <p className="mb-3 text-xs text-slate-300">{T("Each button causes a real failure on the simulated server. Watch how the page and its requests respond.", "هر دکمه یک خطای واقعی در سرور شبیه‌سازی‌شده می‌سازد. واکنش صفحه و درخواست‌ها را ببینید.")}{T(" Amounts in the API are in Iranian toman; the page shows them in US dollars at a fixed sample rate.", "")}</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              {SCENARIOS.map(({ name, status, title, text }) => (
+              {scenarios().map(({ name, status, title, text }) => (
                 <button
                   key={name}
                   type="button"
@@ -77,7 +79,7 @@ function LiveTab({ state }: { state: BookingState }) {
                   className="flex items-center gap-3 rounded-xl border border-night-line bg-white/5 p-3 text-start transition-colors hover:border-emerald-400/60 hover:bg-white/10 disabled:cursor-wait disabled:opacity-60"
                 >
                   <span className="grid h-8 w-12 shrink-0 place-items-center rounded-lg bg-amber-400/15 text-xs font-bold text-amber-300">
-                    {state.runningScenario === name ? <LoaderCircle className="size-4 animate-spin" aria-label="در حال اجرا" /> : status}
+                    {state.runningScenario === name ? <LoaderCircle className="size-4 animate-spin" aria-label={T("Running", "در حال اجرا")} /> : status}
                   </span>
                   <span className="text-sm font-semibold">
                     {title}
@@ -88,17 +90,17 @@ function LiveTab({ state }: { state: BookingState }) {
             </div>
           </>
         ) : (
-          <p className="text-sm text-slate-300">این نسخه به API واقعی Laravel وصل است. درخواست‌های واقعی در کنار همین بخش ثبت می‌شوند و خطاهای شبیه‌سازی‌شده خاموش‌اند.</p>
+          <p className="text-sm text-slate-300">{T("This version is connected to the real Laravel API. Real requests are logged next to this section, and simulated failures are turned off.", "این نسخه به API واقعی Laravel وصل است. درخواست‌های واقعی در کنار همین بخش ثبت می‌شوند و خطاهای شبیه‌سازی‌شده خاموش‌اند.")}</p>
         )}
       </div>
       <div className="p-4 lg:overflow-y-auto">
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-bold">درخواست‌های اخیر</h3>
+          <h3 className="text-sm font-bold">{T("Recent requests", "درخواست‌های اخیر")}</h3>
           <button type="button" onClick={state.clearLog} className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs text-slate-300 hover:bg-white/10 hover:text-white">
-            <Trash2 className="size-4" aria-hidden /> پاک کردن
+            <Trash2 className="size-4" aria-hidden /> {T("Clear", "پاک کردن")}
           </button>
         </div>
-        {state.log.length === 0 && <p className="rounded-xl border border-dashed border-night-line p-6 text-center text-sm text-slate-300">هنوز درخواستی نیست. تاریخ انتخاب کنید یا یک خطا را اجرا کنید.</p>}
+        {state.log.length === 0 && <p className="rounded-xl border border-dashed border-night-line p-6 text-center text-sm text-slate-300">{T("No requests yet. Choose dates or run a failure.", "هنوز درخواستی نیست. تاریخ انتخاب کنید یا یک خطا را اجرا کنید.")}</p>}
         <ul className="grid gap-1.5" dir="ltr">
           {state.log.map((exchange) => (
             <Entry key={exchange.id} exchange={exchange} open={openId === exchange.id} onToggle={() => setOpenId(openId === exchange.id ? null : exchange.id)} />
@@ -119,7 +121,7 @@ function Entry({ exchange, open, onToggle }: { exchange: Exchange; open: boolean
         <span className="w-11 shrink-0 text-sky-300">{exchange.method}</span>
         <span className="min-w-0 flex-1 truncate">{exchange.path.split("?")[0]}</span>
         {exchange.note && (
-          <span dir="rtl" className="hidden shrink-0 rounded bg-white/10 px-2 py-0.5 font-sans sm:block">
+          <span dir={T("ltr", "rtl")} className="hidden shrink-0 rounded bg-white/10 px-2 py-0.5 font-sans sm:block">
             {exchange.note}
           </span>
         )}
@@ -181,29 +183,33 @@ function BugsTab({ state }: { state: BookingState }) {
 
   return (
     <div className="grid gap-4 p-4 lg:h-full lg:overflow-y-auto xl:grid-cols-2">
-      {BUGS.map((bug) => (
+      {bugs().map((bug) => (
         <article key={bug.id} className="min-w-0 rounded-xl border border-night-line bg-white/5 p-4">
           <h3 className="flex items-center gap-2 font-bold">
             <Bug className="size-4 text-amber-300" aria-hidden /> {bug.title}
           </h3>
           <p className="mt-1 text-sm">{bug.symptom}</p>
-          <p className="text-sm text-slate-300">علت: {bug.cause}</p>
+          <p className="text-sm text-slate-300">{T("Cause:", "علت:")} {bug.cause}</p>
           {bug.id === "price" && (
             <p className="mt-2 rounded-lg bg-black/25 p-2.5 text-sm">
               {compare ? (
                 <>
-                  برای {fa(compare.nights)} شب انتخابی شما: کد قدیمی <strong className="text-amber-300">{toman(compare.wrong)}</strong>، کد درست <strong className="text-emerald-300">{toman(compare.right)}</strong>
+                  {T(`For your ${counted(compare.nights, "night", "شب")}, the old code charges `, `برای ${counted(compare.nights, "night", "شب")} انتخابی شما: کد قدیمی `)}
+                  <strong className="text-amber-300">{money(compare.wrong)}</strong>
+                  {T(" and the correct code charges ", "، کد درست ")}
+                  <strong className="text-emerald-300">{money(compare.right)}</strong>
+                  {T(".", "")}
                 </>
               ) : (
-                "در تقویم تاریخ انتخاب کنید تا اختلاف قیمت همان تاریخ را اینجا ببینید."
+                T("Choose dates in the calendar to see the price difference for your stay.", "در تقویم تاریخ انتخاب کنید تا اختلاف قیمت همان تاریخ را اینجا ببینید.")
               )}
             </p>
           )}
-          <Code label="قبل" tone="text-amber-300" code={bug.before} />
-          <Code label="بعد" tone="text-emerald-300" code={bug.after} />
+          <Code label={T("Before", "قبل")} tone="text-amber-300" code={bug.before} />
+          <Code label={T("After", "بعد")} tone="text-emerald-300" code={bug.after} />
           <p className="mt-3 text-sm text-slate-300">{bug.proof}</p>
           <a href={bug.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-emerald-300 hover:underline">
-            دیدن فایل در گیت‌هاب <ExternalLink className="size-4" aria-hidden />
+            {T("View the file on GitHub", "دیدن فایل در گیت‌هاب")} <ExternalLink className="size-4" aria-hidden />
           </a>
         </article>
       ))}

@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { T } from "@/lib/lang";
 
 const VARIANTS = {
   primary: "bg-pine text-white hover:bg-pine-deep",
@@ -47,7 +48,7 @@ export function Modal({ open, onClose, title, children, wide = false }: { open: 
         <>
           <header className="screen-only sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface/95 px-5 py-3 backdrop-blur">
             <h2 className="text-base font-bold">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="بستن" className="grid size-11 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink">
+            <button type="button" onClick={onClose} aria-label={T("Close", "بستن")} className="grid size-11 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink">
               <X className="size-5" aria-hidden />
             </button>
           </header>

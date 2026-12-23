@@ -161,6 +161,25 @@ class BookingApiTest extends TestCase
         $this->assertDatabaseHas('bookings', ['guest_phone' => '09123456789']);
     }
 
+    public function test_an_international_phone_number_is_accepted(): void
+    {
+        $this->reserve(['guest_phone' => '+1 (202) 555-0123'])->assertCreated();
+
+        $this->assertDatabaseHas('bookings', ['guest_phone' => '+12025550123']);
+        $this->reserve(['guest_phone' => '12345'])->assertJsonValidationErrorFor('guest_phone');
+    }
+
+    public function test_messages_are_english_by_default_and_persian_on_request(): void
+    {
+        $url = '/api/v1/bookings/calculate-price';
+        $reversed = $this->stay(['check_in' => '2027-01-06', 'check_out' => '2027-01-04']);
+        $english = 'The check-out date must be after the check-in date.';
+
+        $this->postJson($url, $reversed, ['Accept-Language' => ''])->assertJsonPath('errors.check_out.0', $english);
+        $this->postJson($url, $reversed, ['Accept-Language' => 'de-DE'])->assertJsonPath('errors.check_out.0', $english);
+        $this->postJson($url, $reversed, ['Accept-Language' => 'fa'])->assertJsonPath('errors.check_out.0', 'تاریخ خروج باید بعد از تاریخ ورود باشد.');
+    }
+
     public function test_vouchers(): void
     {
         $this->voucher();

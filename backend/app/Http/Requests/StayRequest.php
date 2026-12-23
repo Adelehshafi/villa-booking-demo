@@ -43,11 +43,11 @@ class StayRequest extends FormRequest
             $stay = $this->stay();
 
             if ($this->guests() > $property->maxGuests()) {
-                $validator->errors()->add('adults', "ظرفیت این ویلا حداکثر {$property->maxGuests()} نفر است.");
+                $validator->errors()->add('adults', __('This villa sleeps up to :count guests.', ['count' => $property->maxGuests()]));
             }
 
             if ($stay->length() > config('booking.max_nights')) {
-                $validator->errors()->add('check_out', 'مدت اقامت بیش از حد مجاز است.');
+                $validator->errors()->add('check_out', __('The stay is longer than allowed.'));
 
                 return;
             }
@@ -55,11 +55,11 @@ class StayRequest extends FormRequest
             $minimum = app(PricingService::class)->minimumNights($property, $stay->nights());
 
             if ($stay->length() < $minimum) {
-                $validator->errors()->add('check_out', "در آخر هفته و تعطیلات حداقل اقامت {$minimum} شب است.");
+                $validator->errors()->add('check_out', __('Weekend and holiday stays have a :count-night minimum.', ['count' => $minimum]));
             }
 
             if ($this->filled('voucher') && $this->voucher() === null) {
-                $validator->errors()->add('voucher', 'کد تخفیف نامعتبر یا منقضی است.');
+                $validator->errors()->add('voucher', __('This discount code is invalid or has expired.'));
             }
         }];
     }
@@ -68,20 +68,20 @@ class StayRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'property_code.*' => 'ویلا پیدا نشد.',
-            'check_in.required' => 'تاریخ ورود را انتخاب کنید.',
-            'check_in.date_format' => 'تاریخ ورود معتبر نیست.',
-            'check_in.after_or_equal' => 'تاریخ ورود نمی‌تواند در گذشته باشد.',
-            'check_out.required' => 'تاریخ خروج را انتخاب کنید.',
-            'check_out.date_format' => 'تاریخ خروج معتبر نیست.',
-            'check_out.after' => 'تاریخ خروج باید بعد از تاریخ ورود باشد.',
-            'check_out.before_or_equal' => 'رزرو برای این تاریخ هنوز باز نشده است.',
-            'adults.*' => 'تعداد بزرگسال معتبر نیست.',
-            'children.*' => 'تعداد کودک معتبر نیست.',
-            'voucher.*' => 'کد تخفیف معتبر نیست.',
-            'guest_name.*' => 'نام و نام خانوادگی را کامل وارد کنید.',
-            'guest_phone.*' => 'شمارهٔ موبایل باید مثل ۰۹۱۲۳۴۵۶۷۸۹ باشد.',
-            'expected_total.*' => 'مبلغ نهایی ارسال نشده است.',
+            'property_code.*' => __('Villa not found.'),
+            'check_in.required' => __('Choose a check-in date.'),
+            'check_in.date_format' => __('The check-in date is not valid.'),
+            'check_in.after_or_equal' => __('The check-in date can’t be in the past.'),
+            'check_out.required' => __('Choose a check-out date.'),
+            'check_out.date_format' => __('The check-out date is not valid.'),
+            'check_out.after' => __('The check-out date must be after the check-in date.'),
+            'check_out.before_or_equal' => __('Bookings are not open for this date yet.'),
+            'adults.*' => __('The number of adults is not valid.'),
+            'children.*' => __('The number of children is not valid.'),
+            'voucher.*' => __('The discount code is not valid.'),
+            'guest_name.*' => __('Enter your full name.'),
+            'guest_phone.*' => __('Enter a mobile number with its country code, such as +1 202 555 0123.'),
+            'expected_total.*' => __('The total price is missing.'),
         ];
     }
 
@@ -111,6 +111,10 @@ class StayRequest extends FormRequest
             if (is_string($this->input($field))) {
                 $this->merge([$field => Digits::toLatin(trim($this->input($field)))]);
             }
+        }
+
+        if (is_string($this->input('guest_phone'))) {
+            $this->merge(['guest_phone' => preg_replace('/[\s()-]/', '', $this->input('guest_phone'))]);
         }
     }
 }

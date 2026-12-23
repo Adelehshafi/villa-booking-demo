@@ -1,5 +1,6 @@
 import type { IsoDate } from "../dates";
 import type { Booking, CalendarNight, Property, Quote, ReserveInput, StayInput } from "../types";
+import { getLang, T } from "../lang";
 
 /** What the client needs from its surroundings: the browser, or the simulated server. */
 export type Transport = {
@@ -37,7 +38,7 @@ export class ApiError extends Error {
 /** No response arrived. The server may or may not have done the work. */
 export class NetworkError extends Error {
   constructor() {
-    super("ارتباط با سرور برقرار نشد.");
+    super(T("Could not reach the server.", "ارتباط با سرور برقرار نشد."));
     this.name = "NetworkError";
   }
 }
@@ -70,7 +71,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
   let refreshing: Promise<void> | null = null;
 
   async function send(method: string, path: string, { body, headers = {}, signal }: Options, note?: string): Promise<{ status: number; data: unknown }> {
-    const requestHeaders: Record<string, string> = { Accept: "application/json", ...headers };
+    const requestHeaders: Record<string, string> = { Accept: "application/json", "Accept-Language": getLang(), ...headers };
     if (body !== undefined) requestHeaders["Content-Type"] = "application/json";
 
     const token = method === "GET" ? null : transport.readCsrfToken();
@@ -117,7 +118,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
 
   /** Several requests can hit 419 together; they share one refresh. */
   function refreshCsrf(): Promise<void> {
-    refreshing ??= send("GET", "/sanctum/csrf-cookie", {}, "تازه‌سازی بی‌صدای توکن")
+    refreshing ??= send("GET", "/sanctum/csrf-cookie", {}, T("Silent token refresh", "تازه‌سازی بی‌صدای توکن"))
       .then(() => undefined)
       .finally(() => {
         refreshing = null;
@@ -133,7 +134,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
     // 419 means the request was refused before it ran, so repeating it once is safe.
     if (result.status === 419) {
       await refreshCsrf();
-      result = await send(method, path, options, "تکرار خودکار پس از 419");
+      result = await send(method, path, options, T("Automatic retry after 419", "تکرار خودکار پس از 419"));
     }
 
     if (result.status >= 200 && result.status < 300) return result.data as T;
@@ -142,7 +143,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
     throw new ApiError(
       result.status,
       typeof body.code === "string" ? body.code : `HTTP_${result.status}`,
-      typeof body.message === "string" && result.status < 500 ? body.message : "خطایی در سرور رخ داد. لطفاً دوباره تلاش کنید.",
+      typeof body.message === "string" && result.status < 500 ? body.message : T("Something went wrong on the server. Please try again.", "خطایی در سرور رخ داد. لطفاً دوباره تلاش کنید."),
       (body.errors as FieldErrors | undefined) ?? {},
       body,
     );

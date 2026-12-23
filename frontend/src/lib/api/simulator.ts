@@ -1,5 +1,6 @@
 import { addDays, diffDays, nightsOf, todayInTehran, type IsoDate } from "../dates";
-import { latinDigits } from "../format";
+import { isPhone, latinDigits, normalizePhone, phoneError } from "../format";
+import { T } from "../lang";
 import { calculateQuote, isWeekendNight } from "../pricing";
 import { SAMPLE_PROPERTY } from "../sample-property";
 import { MAX_NIGHTS, PEAK_MIN_NIGHTS } from "../stay";
@@ -27,7 +28,7 @@ const VOUCHER: Voucher & { valid_until: IsoDate } = {
 
 type StoredBooking = Booking & { phone: string; fingerprint: string };
 type Occupied = { by: "guest" | "host"; booking?: string };
-type Rate = { price: number; kind: NightKind; label: string | null };
+type Rate = { price: number; kind: NightKind; holiday: "revolution" | "nowruz" | null };
 type Body = Record<string, unknown>;
 
 class HttpFailure extends Error {
@@ -75,20 +76,23 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
   function seed(): void {
     if (seeded) return;
     seeded = true;
-    rates.set("2027-02-11", { price: 8_900_000, kind: "holiday", label: "پیروزی انقلاب" });
-    for (let day = 20; day <= 31; day++) rates.set(`2027-03-${day}`, { price: 9_800_000, kind: "holiday", label: "نوروز" });
+    rates.set("2027-02-11", { price: 8_900_000, kind: "holiday", holiday: "revolution" });
+    for (let day = 20; day <= 31; day++) rates.set(`2027-03-${day}`, { price: 9_800_000, kind: "holiday", holiday: "nowruz" });
     for (const offset of [3, 4, 5, 13, 14, 22, 23, 24, 36, 37, 48, 49, 50]) occupied.set(addDays(today(), offset), { by: "guest" });
   }
 
   const rateOf = (night: IsoDate): Rate =>
     rates.get(night) ??
     (isWeekendNight(night)
-      ? { price: property.weekend_price, kind: "weekend", label: null }
-      : { price: property.base_price, kind: "base", label: null });
+      ? { price: property.weekend_price, kind: "weekend", holiday: null }
+      : { price: property.base_price, kind: "base", holiday: null });
+
+  const holidayName = { revolution: () => T("Islamic Revolution Day", "پیروزی انقلاب"), nowruz: () => T("Nowruz (Persian New Year)", "نوروز") };
 
   const describe = (date: IsoDate): CalendarNight => {
     const taken = occupied.get(date);
-    return { date, ...rateOf(date), status: !taken ? "available" : taken.by === "host" ? "blocked" : "booked" };
+    const { price, kind, holiday } = rateOf(date);
+    return { date, price, kind, label: holiday && holidayName[holiday](), status: !taken ? "available" : taken.by === "host" ? "blocked" : "booked" };
   };
 
   function releaseExpiredHolds(): void {
@@ -108,13 +112,13 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     const children = Number(body.children);
     const errors: Record<string, string> = {};
 
-    if (!isDate(checkIn)) errors.check_in = "تاریخ ورود معتبر نیست.";
-    else if (checkIn < today()) errors.check_in = "تاریخ ورود نمی‌تواند در گذشته باشد.";
-    if (!isDate(checkOut)) errors.check_out = "تاریخ خروج معتبر نیست.";
-    else if (isDate(checkIn) && checkOut <= checkIn) errors.check_out = "تاریخ خروج باید بعد از تاریخ ورود باشد.";
-    else if (checkOut > addDays(today(), MAX_ADVANCE_DAYS)) errors.check_out = "رزرو برای این تاریخ هنوز باز نشده است.";
-    if (!Number.isInteger(adults) || adults < 1) errors.adults = "تعداد بزرگسال معتبر نیست.";
-    if (!Number.isInteger(children) || children < 0) errors.children = "تعداد کودک معتبر نیست.";
+    if (!isDate(checkIn)) errors.check_in = T("The check-in date is not valid.", "تاریخ ورود معتبر نیست.");
+    else if (checkIn < today()) errors.check_in = T("The check-in date can’t be in the past.", "تاریخ ورود نمی‌تواند در گذشته باشد.");
+    if (!isDate(checkOut)) errors.check_out = T("The check-out date is not valid.", "تاریخ خروج معتبر نیست.");
+    else if (isDate(checkIn) && checkOut <= checkIn) errors.check_out = T("The check-out date must be after the check-in date.", "تاریخ خروج باید بعد از تاریخ ورود باشد.");
+    else if (checkOut > addDays(today(), MAX_ADVANCE_DAYS)) errors.check_out = T("Bookings are not open for this date yet.", "رزرو برای این تاریخ هنوز باز نشده است.");
+    if (!Number.isInteger(adults) || adults < 1) errors.adults = T("The number of adults is not valid.", "تعداد بزرگسال معتبر نیست.");
+    if (!Number.isInteger(children) || children < 0) errors.children = T("The number of children is not valid.", "تعداد کودک معتبر نیست.");
     if (Object.keys(errors).length) throw invalid(errors);
 
     const stay = { checkIn: checkIn as IsoDate, checkOut: checkOut as IsoDate };
@@ -122,11 +126,11 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     const capacity = property.base_capacity + property.max_extra_guests;
     const found = findVoucher(voucher);
 
-    if (adults + children > capacity) errors.adults = `ظرفیت این ویلا حداکثر ${capacity} نفر است.`;
-    if (nights.length > MAX_NIGHTS) errors.check_out = "مدت اقامت بیش از حد مجاز است.";
+    if (adults + children > capacity) errors.adults = T(`This villa sleeps up to ${capacity} guests.`, `ظرفیت این ویلا حداکثر ${capacity} نفر است.`);
+    if (nights.length > MAX_NIGHTS) errors.check_out = T("The stay is longer than allowed.", "مدت اقامت بیش از حد مجاز است.");
     else if (nights.length < PEAK_MIN_NIGHTS && nights.some((night) => ["weekend", "holiday"].includes(rateOf(night).kind)))
-      errors.check_out = `در آخر هفته و تعطیلات حداقل اقامت ${PEAK_MIN_NIGHTS} شب است.`;
-    if (voucher && !found) errors.voucher = "کد تخفیف نامعتبر یا منقضی است.";
+      errors.check_out = T(`Weekend and holiday stays have a ${PEAK_MIN_NIGHTS}-night minimum.`, `در آخر هفته و تعطیلات حداقل اقامت ${PEAK_MIN_NIGHTS} شب است.`);
+    if (voucher && !found) errors.voucher = T("This discount code is invalid or has expired.", "کد تخفیف نامعتبر یا منقضی است.");
     if (Object.keys(errors).length) throw invalid(errors);
 
     return { ...stay, nights, adults, children, voucher: found };
@@ -142,18 +146,18 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
   function reserve(body: Body, key: string | null): [number, Body] {
     const stay = validateStay(body);
     const name = typeof body.guest_name === "string" ? body.guest_name.trim() : "";
-    const phone = typeof body.guest_phone === "string" ? latinDigits(body.guest_phone.trim()) : "";
+    const phone = typeof body.guest_phone === "string" ? normalizePhone(body.guest_phone) : "";
     const errors: Record<string, string> = {};
-    if (name.length < 3) errors.guest_name = "نام و نام خانوادگی را کامل وارد کنید.";
-    if (!/^09\d{9}$/.test(phone)) errors.guest_phone = "شمارهٔ موبایل باید مثل ۰۹۱۲۳۴۵۶۷۸۹ باشد.";
-    if (!key) errors.idempotency_key = "سربرگ Idempotency-Key ارسال نشده یا معتبر نیست.";
+    if (name.length < 3) errors.guest_name = T("Enter your full name.", "نام و نام خانوادگی را کامل وارد کنید.");
+    if (!isPhone(phone)) errors.guest_phone = phoneError();
+    if (!key) errors.idempotency_key = T("The Idempotency-Key header is missing or not valid.", "سربرگ Idempotency-Key ارسال نشده یا معتبر نیست.");
     if (Object.keys(errors).length || !key) throw invalid(errors);
 
     const fingerprint = JSON.stringify([stay.checkIn, stay.checkOut, stay.adults, stay.children, stay.voucher?.code, name, phone, body.expected_total]);
     const earlier = bookings.get(byKey.get(key) ?? "");
     if (earlier) {
       if (earlier.fingerprint !== fingerprint)
-        throw new HttpFailure(422, { code: "IDEMPOTENCY_KEY_REUSED", message: "این شناسهٔ درخواست قبلاً برای رزرو دیگری استفاده شده است." });
+        throw new HttpFailure(422, { code: "IDEMPOTENCY_KEY_REUSED", message: T("This request key has already been used for another booking.", "این شناسهٔ درخواست قبلاً برای رزرو دیگری استفاده شده است.") });
       return [200, { data: publicBooking(earlier) }];
     }
 
@@ -162,7 +166,7 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     if (conflicts.length)
       throw new HttpFailure(409, {
         code: "DATES_UNAVAILABLE",
-        message: "این تاریخ چند لحظه پیش توسط مهمان دیگری رزرو شد.",
+        message: T("Another guest booked these dates a moment ago.", "این تاریخ چند لحظه پیش توسط مهمان دیگری رزرو شد."),
         conflicting_nights: conflicts,
       });
 
@@ -170,7 +174,7 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     if (quote.grand_total !== body.expected_total)
       throw new HttpFailure(409, {
         code: "PRICE_CHANGED",
-        message: "قیمت این تاریخ تغییر کرده است. لطفاً مبلغ جدید را بررسی کنید.",
+        message: T("The price for these dates has changed. Please review the new total.", "قیمت این تاریخ تغییر کرده است. لطفاً مبلغ جدید را بررسی کنید."),
         current_total: quote.grand_total,
       });
 
@@ -195,9 +199,9 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
 
   function pay(code: string, body: Body): [number, Body] {
     const booking = bookings.get(code);
-    if (!booking || booking.phone !== latinDigits(String(body.guest_phone ?? ""))) throw new HttpFailure(404, { message: "Not Found" });
+    if (!booking || booking.phone !== normalizePhone(String(body.guest_phone ?? ""))) throw new HttpFailure(404, { message: "Not Found" });
     releaseExpiredHolds();
-    if (booking.status === "expired") throw new HttpFailure(410, { code: "HOLD_EXPIRED", message: "مهلت ۱۵ دقیقه‌ای پرداخت تمام شده است." });
+    if (booking.status === "expired") throw new HttpFailure(410, { code: "HOLD_EXPIRED", message: T("The 15-minute payment window has ended.", "مهلت ۱۵ دقیقه‌ای پرداخت تمام شده است.") });
     booking.status = "confirmed";
     booking.expires_at = null;
     return [200, { data: publicBooking(booking) }];
@@ -207,19 +211,19 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     typeof value === "number" && Number.isInteger(value) && value >= 100_000 && value <= 1_000_000_000;
 
   function updateNight(night: string, body: Body): [number, Body] {
-    if (!isDate(night) || night < today()) throw invalid({ night: "این تاریخ قابل تغییر نیست." });
+    if (!isDate(night) || night < today()) throw invalid({ night: T("This date can’t be changed.", "این تاریخ قابل تغییر نیست.") });
     const taken = occupied.get(night);
     if (typeof body.blocked === "boolean") {
-      if (taken?.by === "guest") throw new HttpFailure(409, { code: "NIGHT_BOOKED", message: "این شب رزرو مهمان دارد و قابل تغییر نیست." });
+      if (taken?.by === "guest") throw new HttpFailure(409, { code: "NIGHT_BOOKED", message: T("This night is booked by a guest and can’t be changed.", "این شب رزرو مهمان دارد و قابل تغییر نیست.") });
       if (body.blocked) occupied.set(night, { by: "host" });
       else occupied.delete(night);
     }
     if (body.price === null) {
       if (rates.get(night)?.kind === "custom") rates.delete(night);
     } else if (body.price !== undefined) {
-      if (!validPrice(body.price)) throw invalid({ price: "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد." });
+      if (!validPrice(body.price)) throw invalid({ price: T("The price must be between 100,000 and 1,000,000,000 toman.", "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد.") });
       const existing = rates.get(night);
-      rates.set(night, { price: body.price, kind: existing?.kind ?? "custom", label: existing?.label ?? null });
+      rates.set(night, { price: body.price, kind: existing?.kind ?? "custom", holiday: existing?.holiday ?? null });
     }
     return [200, { data: describe(night) }];
   }
@@ -233,14 +237,14 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
       return [204, null];
     }
     if (method !== "GET" && headers.get("X-XSRF-TOKEN") !== serverToken)
-      throw new HttpFailure(419, { code: "CSRF_TOKEN_EXPIRED", message: "توکن امنیتی منقضی شده است." });
+      throw new HttpFailure(419, { code: "CSRF_TOKEN_EXPIRED", message: T("The security token has expired.", "توکن امنیتی منقضی شده است.") });
 
     const rest = path.replace("/api/v1/", "");
     if (method === "GET" && rest === `properties/${property.code}`) return [200, { data: { ...property } }];
     if (method === "GET" && rest === `properties/${property.code}/availability`) {
       const from = url.searchParams.get("from");
       const to = url.searchParams.get("to");
-      if (!isDate(from) || !isDate(to) || to < from) throw invalid({ to: "بازهٔ تاریخ معتبر نیست." });
+      if (!isDate(from) || !isDate(to) || to < from) throw invalid({ to: T("The date range is not valid.", "بازهٔ تاریخ معتبر نیست.") });
       releaseExpiredHolds();
       return [200, { data: Array.from({ length: diffDays(from, to) + 1 }, (_, i) => describe(addDays(from, i))) }];
     }
@@ -257,7 +261,7 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     if (rest.startsWith("host/")) {
       if (!hostSession) throw new HttpFailure(401, { message: "Unauthenticated." });
       if (method === "PATCH" && rest === `host/properties/${property.code}/rates`) {
-        if (!validPrice(body.weekend_price)) throw invalid({ weekend_price: "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد." });
+        if (!validPrice(body.weekend_price)) throw invalid({ weekend_price: T("The price must be between 100,000 and 1,000,000,000 toman.", "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد.") });
         property.weekend_price = body.weekend_price;
         return [200, { data: { ...property } }];
       }

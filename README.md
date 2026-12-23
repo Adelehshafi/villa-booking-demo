@@ -1,51 +1,50 @@
-<div dir="rtl">
+# Villa Booking Demo with Laravel and Next.js
 
-# نمونهٔ رزرو ویلا با Laravel و Next.js
+**English** | [فارسی](README.fa.md)
 
-یک نمونهٔ کوچک ولی کامل از رزرو ویلا. تمرکزش روی خطاهایی است که در سایت‌های رزرو زیاد پیش می‌آید: رزرو هم‌زمان یک تاریخ، قیمت اشتباه، جابه‌جا شدن تاریخ، تمام شدن نشست و سئو.
+A small but complete villa booking app. It focuses on the failures booking sites run into most: two bookings for the same dates, wrong prices, dates that shift by a day, expired sessions, and poor SEO.
 
-**[دیدن نسخهٔ زنده](https://adelehshafi.github.io/villa-booking-demo/)**
+**[View the live demo](https://adelehshafi.github.io/villa-booking-demo/)**
 
-![صفحهٔ ویلا](docs/villa.jpg)
+![The villa page](docs/villa.jpg)
 
-> ویلا، میزبان، امتیاز و قیمت‌ها ساختگی‌اند. نسخهٔ زنده روی هاست ثابت است و PHP ندارد؛ برای همین سرور در آن شبیه‌سازی شده است. کد واقعی Laravel در پوشهٔ `backend` است و صفحهٔ Next.js می‌تواند مستقیم به آن وصل شود.
+> The villa, host, rating, and prices are made up. The live demo runs on static hosting without PHP, so its server is simulated in the browser. The real Laravel code is in the `backend` folder, and the Next.js page can connect to it directly.
 
-## از کجا شروع کنید
+## Where to start
 
-1. در نسخهٔ زنده، «کنسول شبیه‌ساز API لاراول و لاگ خطاها» را باز کنید.
-2. «تداخل رزرو هم‌زمان» را بزنید و واکنش تقویم و درخواست‌ها را ببینید.
-3. تب «کد قبل و بعد» علت هر خطا و اصلاحش را نشان می‌دهد.
-4. «حالت میزبان» را روشن کنید، یک شب را ببندید و نتیجه را در تقویم مهمان ببینید.
+1. In the live demo, open **Laravel API simulator and error log**.
+2. Press **Simultaneous booking conflict** and watch how the calendar and the requests respond.
+3. Open the **Code before and after** tab to see the cause of each failure and its fix.
+4. Turn on **Host mode**, close a night, and check the result in the guest calendar.
 
-![کنسول و کد قبل و بعد](docs/console.jpg)
+![The console, with code before and after](docs/console.jpg)
 
-## خطاها، راه‌حل و تست هر کدام
+## Failures, fixes, and tests
 
-| خطا | راه‌حل | تست |
+| Failure | Fix | Test |
 |---|---|---|
-| دو نفر یک تاریخ را می‌گیرند | قفل روی ردیف ویلا، به‌همراه `unique(property_id, night)` در پایگاه داده | [ConcurrentBookingTest](backend/tests/Feature/ConcurrentBookingTest.php)، با ۸ پردازش واقعی PHP |
-| پول روز خروج هم حساب می‌شود، آخر هفته اشتباه است | بازهٔ نیمه‌باز برای شب‌ها و آخر هفتهٔ ایران در تنظیمات | [PricingTest](backend/tests/Feature/PricingTest.php) و [فایل مشترک قیمت](contracts/pricing-cases.json) |
-| با قطع اینترنت دو رزرو ثبت می‌شود | `Idempotency-Key` که در تلاش دوباره عوض نمی‌شود | [BookingApiTest](backend/tests/Feature/BookingApiTest.php) |
-| مبلغی کسر می‌شود که مهمان ندیده | مقایسهٔ `expected_total` با قیمت سرور و پاسخ 409 | [BookingApiTest](backend/tests/Feature/BookingApiTest.php) |
-| تاریخ یک روز عقب می‌رود | تاریخ به شکل روز تقویم، بدون ساعت و منطقهٔ زمانی | [lib.test.ts](frontend/tests/lib.test.ts) |
-| با خطای 419 فرم از دست می‌رود | یک بار تازه کردن توکن و تکرار همان درخواست | [lib.test.ts](frontend/tests/lib.test.ts) |
-| مرور تقویم، سهمیهٔ ورود را تمام می‌کند | محدودیت جداگانه برای هر نوع درخواست | [HostCalendarTest](backend/tests/Feature/HostCalendarTest.php) |
-| گوگل صفحهٔ خالی می‌بیند | HTML کامل از سرور، عنوان، canonical و دادهٔ ساختاریافته | [seo-check.mjs](frontend/tests/seo-check.mjs) |
+| Two people book the same dates | A lock on the villa row, plus `unique(property_id, night)` in the database | [ConcurrentBookingTest](backend/tests/Feature/ConcurrentBookingTest.php), with 8 real PHP processes |
+| The check-out day is charged, or the weekend rate lands on the wrong day | A half-open range of nights, and the Iranian weekend in the settings | [PricingTest](backend/tests/Feature/PricingTest.php) and the [shared pricing cases](contracts/pricing-cases.json) |
+| A lost connection creates two bookings | An `Idempotency-Key` that stays the same on every retry | [BookingApiTest](backend/tests/Feature/BookingApiTest.php) |
+| A guest is charged a total they never saw | `expected_total` is compared with the server's price, and a mismatch returns 409 | [BookingApiTest](backend/tests/Feature/BookingApiTest.php) |
+| Dates move back by one day | Dates are plain calendar days, with no time or time zone | [lib.test.ts](frontend/tests/lib.test.ts) |
+| A 419 error clears the form | The token is refreshed once and the same request is repeated | [lib.test.ts](frontend/tests/lib.test.ts) |
+| Browsing the calendar uses up the sign-in limit | A separate rate limit for each kind of request | [HostCalendarTest](backend/tests/Feature/HostCalendarTest.php) |
+| Google sees an empty page | Complete HTML from the server, with a title, canonical link, and structured data | [seo-check.mjs](frontend/tests/seo-check.mjs) |
 
-کد قدیمیِ این جدول برای همین نمونه نوشته شده و فقط در [tests/Legacy](backend/tests/Legacy/LegacyBooking.php) است، تا تست نشان دهد خطا واقعاً رخ می‌دهد.
+The faulty code in this table was written for this demo and lives only in [tests/Legacy](backend/tests/Legacy/LegacyBooking.php), so the tests can prove that each failure really happens.
 
-## تصمیم‌های فنی
+## Technical decisions
 
-- **قیمت نهایی فقط در سرور حساب می‌شود.** مرورگر فوراً یک برآورد نشان می‌دهد، ولی دکمهٔ رزرو بعد از تأیید سرور فعال می‌شود.
-- **کد 409 برای تداخل و 422 برای ورودی نامعتبر.** کلاینت از روی فیلد `code` تصمیم می‌گیرد، نه از روی متن پیام.
-- **نگه داشتن تاریخ ۱۵ دقیقه است.** تاریخ پرداخت‌نشده حتی قبل از اجرای پاک‌سازی زمان‌بندی‌شده هم آزاد حساب می‌شود.
-- **کلاینت در هر دو حالت یکی است.** سرور شبیه‌سازی‌شده همان مسیرها، کدها و JSON را برمی‌گرداند و فقط لایهٔ ارسال عوض می‌شود.
+- **Only the server decides the final price.** The browser shows an estimate right away, but the booking button stays disabled until the server confirms it.
+- **409 means a conflict, and 422 means invalid input.** The client acts on the `code` field, never on the message text.
+- **Dates are held for 15 minutes.** Unpaid dates count as available as soon as the hold ends, even before the scheduled cleanup runs.
+- **English is the default, and Persian is one click away.** English uses the Gregorian calendar and US dollars at a fixed sample rate; Persian uses the Jalali calendar and toman. The API always stores ISO dates and toman, and its messages follow the `Accept-Language` header.
+- **The client is the same in both setups.** The simulated server returns the same routes, status codes, and JSON; only the transport layer changes.
 
-## اجرا
+## Running it
 
-بدون PHP، با سرور شبیه‌سازی‌شده:
-
-</div>
+Without PHP, using the simulated server:
 
 ```bash
 cd frontend
@@ -53,11 +52,7 @@ npm install
 npm run dev
 ```
 
-<div dir="rtl">
-
-با Laravel واقعی (PHP 8.2 به بالا و Composer):
-
-</div>
+With the real Laravel API (PHP 8.2 or later and Composer):
 
 ```bash
 cd backend
@@ -71,11 +66,7 @@ npm install
 npm run dev
 ```
 
-<div dir="rtl">
-
-تست‌ها:
-
-</div>
+Tests:
 
 ```bash
 cd backend && composer run check            # Pint, PHPStan, PHPUnit
@@ -83,14 +74,10 @@ cd frontend && npm test && npm run lint && npm run typecheck
 npm run build:standalone && npm run check:seo   # rebuilds ../index.html
 ```
 
-<div dir="rtl">
+## Before using this in a real project
 
-## قبل از استفاده در پروژهٔ واقعی
+- Payment is a test flow. A real gateway must be verified on the server. The `demo-pay` route is not registered in production.
+- The tests run on SQLite. The lock is written to work on MySQL and PostgreSQL too, but it should be tested there as well.
+- The live demo is marked `noindex` because the villa is not real.
 
-- پرداخت آزمایشی است. درگاه واقعی باید سمت سرور تأیید شود؛ مسیر `demo-pay` در محیط production ثبت نمی‌شود.
-- تست‌ها روی SQLite اجرا شده‌اند. قفل طوری نوشته شده که روی MySQL و PostgreSQL هم کار کند، ولی باید آنجا هم تست شود.
-- دموی زنده `noindex` است، چون ویلا واقعی نیست.
-
-عکس‌ها از [Pixabay](https://pixabay.com) هستند و نام عکاس‌ها در [credits.json](frontend/public/photos/credits.json) آمده است. فونت وزیرمتن با مجوز OFL استفاده شده است.
-
-</div>
+Photos are from [Pixabay](https://pixabay.com), and the photographers are listed in [credits.json](frontend/public/photos/credits.json). The Vazirmatn font is used under the OFL license.

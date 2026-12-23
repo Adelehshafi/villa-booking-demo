@@ -31,14 +31,15 @@ try {
     }),
   ]);
 
-  const { render, meta, jsonLd, files } = await import(pathToFileURL(server).href);
+  const { render, meta, headScript, jsonLd, files } = await import(pathToFileURL(server).href);
   const base64 = (path) => readFileSync(join(root, path)).toString("base64");
   const icon = Buffer.from(readFileSync(join(root, "src/app/icon.svg"))).toString("base64");
 
   const html = `<!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<script>${headScript}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${meta.title}</title>
 <meta name="description" content="${meta.description}">
@@ -46,7 +47,7 @@ try {
 <meta name="theme-color" content="#1b5a4e">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="fa_IR">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="${meta.title}">
 <meta property="og:description" content="${meta.description}">
 <meta property="og:url" content="${url}">
@@ -59,7 +60,7 @@ try {
 </head>
 <body>
 <div id="root">${render()}</div>
-<noscript><p style="padding:1rem;text-align:center">برای انتخاب تاریخ و رزرو، جاوااسکریپت مرورگر را روشن کنید.</p></noscript>
+<noscript><p style="padding:1rem;text-align:center">Turn on JavaScript in your browser to choose dates and book.</p></noscript>
 ${files.map((file) => `<script type="text/plain" id="photo-${file}">${base64(`public/photos/${file}`)}</script>`).join("\n")}
 <script>${client.outputFiles[0].text}</script>
 </body>

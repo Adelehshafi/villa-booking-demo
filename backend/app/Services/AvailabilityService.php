@@ -36,7 +36,7 @@ class AvailabilityService
                 'date' => $date,
                 'price' => $rate['price'],
                 'kind' => $rate['kind']->value,
-                'label' => $rate['label'],
+                'label' => $rate['label'] === null ? null : __($rate['label']),
                 'status' => match (true) {
                     ! $occupied->has($date) => 'available',
                     $occupied->get($date) === null => 'blocked',

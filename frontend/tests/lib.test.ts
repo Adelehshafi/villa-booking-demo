@@ -4,6 +4,9 @@ import { test } from "node:test";
 import { ApiError, createApiClient, type Exchange } from "../src/lib/api/client";
 import { createSimulator } from "../src/lib/api/simulator";
 import { addDays, fromJalali, jalaliMonthLength, nightsOf, todayInTehran, toJalali } from "../src/lib/dates";
+import { counted, dateText, fullDate, isPhone, money, monthTitle, normalizePhone, rangeText } from "../src/lib/format";
+import { setLang } from "../src/lib/lang";
+import { calendarDate, daysOfMonth, weekColumn } from "../src/lib/local-calendar";
 import { calculateQuote, isWeekendNight } from "../src/lib/pricing";
 import { checkRange, EMPTY_RANGE, nearestAlternative, selectDay, type Calendar } from "../src/lib/stay";
 import type { CalendarNight } from "../src/lib/types";
@@ -26,6 +29,43 @@ test("Jalali conversion matches the platform calendar for 40 years", () => {
 test("today follows Tehran, not the device", () => {
   assert.equal(todayInTehran(new Date("2026-12-22T20:29:59Z")), "2026-12-22");
   assert.equal(todayInTehran(new Date("2026-12-22T20:30:00Z")), "2026-12-23");
+});
+
+test("English shows Gregorian dates and dollars, Persian shows Jalali dates and toman", () => {
+  assert.equal(dateText("2027-01-06"), "January 6");
+  assert.equal(rangeText("2027-01-06", "2027-01-08", true), "Wed, Jan 6 – Fri, Jan 8");
+  assert.equal(fullDate("2027-01-06"), "Wed, Jan 6, 2027");
+  assert.equal(money(4_800_000), "$192");
+  assert.equal(money(1_440_000), "$57.60");
+  assert.equal(counted(1, "night", "شب"), "1 night");
+  assert.equal(counted(2, "night", "شب"), "2 nights");
+  try {
+    setLang("fa");
+    assert.equal(dateText("2027-01-06", true), "چهارشنبه ۱۶ دی");
+    assert.equal(money(4_800_000), "۴٬۸۰۰٬۰۰۰ تومان");
+  } finally {
+    setLang("en");
+  }
+});
+
+test("each calendar covers its month exactly once, in the right columns", () => {
+  assert.deepEqual([daysOfMonth({ year: 2027, month: 2 }).length, daysOfMonth({ year: 2028, month: 2 }).length], [28, 29]);
+  assert.equal(monthTitle(calendarDate("2027-01-06")), "January 2027");
+  assert.equal(weekColumn("2027-01-03"), 0); // a Sunday
+  try {
+    setLang("fa");
+    const month = daysOfMonth(calendarDate("2027-01-06"));
+    assert.deepEqual([month[0], month.length], ["2026-12-22", 30]);
+    assert.equal(weekColumn("2027-01-02"), 0); // a Saturday
+  } finally {
+    setLang("en");
+  }
+});
+
+test("phone numbers: Iranian mobiles and international numbers", () => {
+  assert.equal(normalizePhone("+1 (202) 555-0123"), "+12025550123");
+  for (const good of ["09121234567", "۰۹۱۲۱۲۳۴۵۶۷", "+1 202 555 0123", "+447700900123"]) assert.ok(isPhone(good), good);
+  for (const bad of ["", "12345", "0912123456", "+0123456789", "call me"]) assert.ok(!isPhone(bad), bad);
 });
 
 for (const item of contract.cases) {
@@ -136,6 +176,12 @@ test("invalid dates return 422 with field errors", async () => {
   const { api } = setup();
   await assert.rejects(api.calculatePrice({ ...stay, check_out: "2027-01-08" }), (error) => error instanceof ApiError && error.status === 422 && "check_out" in error.fields);
   await assert.rejects(api.calculatePrice({ ...stay, check_in: "2027-02-31" }), (error) => error instanceof ApiError && "check_in" in error.fields);
+});
+
+test("every request asks for the language of the page", async () => {
+  const { api, log } = setup();
+  await assert.rejects(api.calculatePrice({ ...stay, check_out: "2027-01-08" }), /after the check-in date/);
+  assert.ok(log.every((entry) => entry.requestHeaders["Accept-Language"] === "en"));
 });
 
 test("the log hides phone numbers", async () => {

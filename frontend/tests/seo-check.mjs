@@ -6,12 +6,12 @@ for (const target of process.argv.slice(2)) {
   const html = target.startsWith("http") ? await (await fetch(target)).text() : await readFile(target, "utf8");
   const jsonLd = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)?.[1];
   const checks = {
-    "Persian, right to left": /<html[^>]*lang="fa"[^>]*dir="rtl"/.test(html),
-    "one title about this villa": (html.match(/<title>[^<]*چابکسر[^<]*<\/title>/g) ?? []).length === 1,
+    "English, left to right": /<html[^>]*lang="en"[^>]*dir="ltr"/.test(html),
+    "one title about this villa": (html.match(/<title>[^<]*Chaboksar[^<]*<\/title>/g) ?? []).length === 1,
     "meta description": /<meta name="description" content="[^"]{50,170}"/.test(html),
     "canonical link": /<link rel="canonical" href="https?:/.test(html),
-    "one h1 with the villa name": /<h1[^>]*>[^<]*چابکسر/.test(html) && html.match(/<h1/g).length === 1,
-    "villa text in the HTML": html.includes("نشیمن رو به استخر باز می‌شود"),
+    "one h1 with the villa name": /<h1[^>]*>[^<]*Chaboksar/.test(html) && html.match(/<h1/g).length === 1,
+    "villa text in the HTML": html.includes("The living room opens onto the pool"),
     "valid structured data": jsonLd ? JSON.parse(jsonLd)["@type"] === "VacationRental" : false,
     "every image has alt text": [...html.matchAll(/<img\b[^>]*>/g)].every(([tag]) => /alt="[^"]+"/.test(tag)),
   };

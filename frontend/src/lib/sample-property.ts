@@ -3,8 +3,8 @@ import type { Property } from "./types";
 /** Same values as backend/database/seeders/DatabaseSeeder.php. */
 export const SAMPLE_PROPERTY: Property = {
   code: "VB-804",
-  title: "ویلا مدرن استخردار چابکسر",
-  city: "چابکسر",
+  title: "Modern Pool Villa in Chaboksar",
+  city: "Chaboksar",
   base_capacity: 6,
   max_extra_guests: 4,
   base_price: 4_800_000,

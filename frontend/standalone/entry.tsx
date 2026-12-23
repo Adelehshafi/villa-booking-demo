@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { LanguageRoot } from "@/components/language-root";
 import { PhotoProvider, type PhotoProps } from "@/components/photo";
 import { VillaPage } from "@/components/villa-page";
 import { createSimulator } from "@/lib/api/simulator";
@@ -30,8 +31,10 @@ const renderPhoto = (props: PhotoProps) => <EmbeddedPhoto {...props} />;
 export function App() {
   const [simulator] = useState(() => createSimulator());
   return (
-    <PhotoProvider value={renderPhoto}>
-      <VillaPage transport={simulator.transport} simulator={simulator} />
-    </PhotoProvider>
+    <LanguageRoot>
+      <PhotoProvider value={renderPhoto}>
+        <VillaPage transport={simulator.transport} simulator={simulator} />
+      </PhotoProvider>
+    </LanguageRoot>
   );
 }

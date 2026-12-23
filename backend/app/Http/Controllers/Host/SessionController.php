@@ -18,7 +18,7 @@ class SessionController extends Controller
         ]);
 
         if (! Auth::guard('web')->attempt($credentials)) {
-            throw ValidationException::withMessages(['email' => 'ایمیل یا رمز عبور درست نیست.']);
+            throw ValidationException::withMessages(['email' => __('The email address or password is incorrect.')]);
         }
 
         // New session id after login prevents session fixation.

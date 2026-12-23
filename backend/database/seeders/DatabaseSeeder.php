@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
         $password = config('booking.demo_host_password') ?: Str::password(16, symbols: false);
 
         $host = User::factory()->create([
-            'name' => 'میزبان نمونه',
+            'name' => 'Sample Host',
             'email' => 'host@example.com',
             'password' => $password,
         ]);
@@ -27,8 +27,8 @@ class DatabaseSeeder extends Seeder
         $villa = Property::create([
             'host_id' => $host->id,
             'code' => 'VB-804',
-            'title' => 'ویلا مدرن استخردار چابکسر',
-            'city' => 'چابکسر',
+            'title' => 'Modern Pool Villa in Chaboksar',
+            'city' => 'Chaboksar',
             'base_capacity' => 6,
             'max_extra_guests' => 4,
             'base_price' => 4_800_000,
@@ -38,12 +38,12 @@ class DatabaseSeeder extends Seeder
             'damage_deposit' => 3_000_000,
         ]);
 
-        foreach (['2027-02-11' => 'پیروزی انقلاب'] as $night => $label) {
+        foreach (['2027-02-11' => 'Islamic Revolution Day'] as $night => $label) {
             $villa->rates()->create(['night' => $night, 'price' => 8_900_000, 'kind' => NightKind::Holiday, 'label' => $label]);
         }
 
         for ($day = 20; $day <= 31; $day++) {
-            $villa->rates()->create(['night' => "2027-03-{$day}", 'price' => 9_800_000, 'kind' => NightKind::Holiday, 'label' => 'نوروز']);
+            $villa->rates()->create(['night' => "2027-03-{$day}", 'price' => 9_800_000, 'kind' => NightKind::Holiday, 'label' => 'Nowruz (Persian New Year)']);
         }
 
         foreach ([3, 4, 5, 13, 14, 22, 23, 24, 36, 37, 48, 49, 50] as $offset) {

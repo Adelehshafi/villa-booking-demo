@@ -24,27 +24,27 @@ class ApiException extends RuntimeException
     /** @param list<string> $nights */
     public static function datesUnavailable(array $nights): self
     {
-        return new self('DATES_UNAVAILABLE', 'این تاریخ چند لحظه پیش توسط مهمان دیگری رزرو شد.', 409, ['conflicting_nights' => $nights]);
+        return new self('DATES_UNAVAILABLE', __('Another guest booked these dates a moment ago.'), 409, ['conflicting_nights' => $nights]);
     }
 
     public static function priceChanged(int $current): self
     {
-        return new self('PRICE_CHANGED', 'قیمت این تاریخ تغییر کرده است. لطفاً مبلغ جدید را بررسی کنید.', 409, ['current_total' => $current]);
+        return new self('PRICE_CHANGED', __('The price for these dates has changed. Please review the new total.'), 409, ['current_total' => $current]);
     }
 
     public static function idempotencyMismatch(): self
     {
-        return new self('IDEMPOTENCY_KEY_REUSED', 'این شناسهٔ درخواست قبلاً برای رزرو دیگری استفاده شده است.', 422);
+        return new self('IDEMPOTENCY_KEY_REUSED', __('This request key has already been used for another booking.'), 422);
     }
 
     public static function holdExpired(): self
     {
-        return new self('HOLD_EXPIRED', 'مهلت ۱۵ دقیقه‌ای پرداخت تمام شده است.', 410);
+        return new self('HOLD_EXPIRED', __('The 15-minute payment window has ended.'), 410);
     }
 
     public static function nightsOccupied(): self
     {
-        return new self('NIGHT_BOOKED', 'این شب رزرو مهمان دارد و قابل تغییر نیست.', 409);
+        return new self('NIGHT_BOOKED', __('This night is booked by a guest and can’t be changed.'), 409);
     }
 
     public function render(): JsonResponse

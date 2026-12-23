@@ -45,6 +45,13 @@
     scroll-padding-top: 5rem;
     -webkit-text-size-adjust: 100%;
   }
+  html[lang="en"] {
+    --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  /* Set by the head script until the page has been rendered in Persian. */
+  .lang-wait body {
+    visibility: hidden;
+  }
   :root {
     --console-height: min(54dvh, 26rem);
   }
@@ -61,6 +68,9 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.8;
+  }
+  html[lang="en"] body {
+    line-height: 1.65;
   }
   button:not(:disabled),
   summary {

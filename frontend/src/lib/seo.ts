@@ -1,9 +1,10 @@
-import { VILLA } from "./content";
+import { villa as content } from "./content";
+import { T } from "./lang";
 import type { Property } from "./types";
 
 /** Shared by the Next.js page and the standalone build. */
-export function pageMeta(villa: Pick<Property, "title" | "city">) {
-  return { title: `${villa.title} | اجارهٔ روزانه`, description: VILLA.summary };
+export function pageMeta() {
+  return { title: `${content().title} | ${T("Vacation Rental", "اجارهٔ روزانه")}`, description: content().summary };
 }
 
 /** No rating here on purpose: the one on the page is sample text, and Google treats made-up ratings as spam. */
@@ -13,12 +14,12 @@ export function structuredData(villa: Property, url: string) {
     "@type": "VacationRental",
     identifier: villa.code,
     name: villa.title,
-    description: VILLA.summary,
+    description: content().summary,
     url,
     image: [`${url}og.jpg`],
     checkinTime: "14:00",
     checkoutTime: "12:00",
-    address: { "@type": "PostalAddress", addressCountry: "IR", addressRegion: "گیلان", addressLocality: villa.city },
+    address: { "@type": "PostalAddress", addressCountry: "IR", addressRegion: "Gilan", addressLocality: villa.city },
     containsPlace: {
       "@type": "Accommodation",
       additionalType: "EntirePlace",

@@ -12,7 +12,7 @@ class ReserveRequest extends StayRequest
         return [
             ...parent::rules(),
             'guest_name' => ['required', 'string', 'min:3', 'max:80'],
-            'guest_phone' => ['required', 'string', 'regex:/^09\d{9}$/'],
+            'guest_phone' => ['required', 'string', 'regex:/^(09\d{9}|\+[1-9]\d{7,14})$/'],
             'expected_total' => ['required', 'integer', 'min:0'],
         ];
     }
@@ -22,7 +22,7 @@ class ReserveRequest extends StayRequest
         $key = (string) $this->header('Idempotency-Key');
 
         if (! preg_match('/^[A-Za-z0-9_-]{16,64}$/', $key)) {
-            throw ValidationException::withMessages(['idempotency_key' => 'سربرگ Idempotency-Key ارسال نشده یا معتبر نیست.']);
+            throw ValidationException::withMessages(['idempotency_key' => __('The Idempotency-Key header is missing or not valid.')]);
         }
 
         return $key;

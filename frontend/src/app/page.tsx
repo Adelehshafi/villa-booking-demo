@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
 import { NextVilla } from "@/components/next-villa";
-import { VILLA } from "@/lib/content";
+import { VILLA_CODE } from "@/lib/content";
 import { pageMeta, structuredData } from "@/lib/seo";
 import { getVilla } from "@/lib/server/villa";
 
 const SITE_URL = new URL("/", process.env.SITE_URL ?? "http://localhost:3000").href;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { title, description } = pageMeta(await getVilla(VILLA.code));
+export function generateMetadata(): Metadata {
+  const { title, description } = pageMeta();
   return {
     title,
     description,
     alternates: { canonical: "/" },
-    openGraph: { title, description, url: "/", locale: "fa_IR", type: "website", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
+    openGraph: { title, description, url: "/", locale: "en_US", type: "website", images: [{ url: "/og.jpg", width: 1200, height: 630 }] },
   };
 }
 
 export default async function Page() {
-  const villa = await getVilla(VILLA.code);
+  const villa = await getVilla(VILLA_CODE);
   return (
     <>
       <script

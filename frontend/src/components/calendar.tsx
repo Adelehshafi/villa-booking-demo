@@ -2,8 +2,10 @@
 
 import { ChevronLeft, ChevronRight, Eraser } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { addDays, monthDays, persianColumn, shiftMonth, toJalali, type IsoDate, type JalaliMonth } from "@/lib/dates";
-import { compactPrice, faPlain, jalaliDay, jalaliText, MONTHS, toman, WEEKDAYS_SHORT } from "@/lib/format";
+import { addDays, shiftMonth, type IsoDate } from "@/lib/dates";
+import { compactPrice, dateText, dayNumber, money, monthTitle, rangeText, weekHeader } from "@/lib/format";
+import { getLang, T } from "@/lib/lang";
+import { calendarDate, daysOfMonth, weekColumn, type CalendarMonth } from "@/lib/local-calendar";
 import { isPeak } from "@/lib/pricing";
 import { lastCheckOut, type Calendar as CalendarData, type Range } from "@/lib/stay";
 import type { CalendarNight } from "@/lib/types";
@@ -11,7 +13,7 @@ import type { BookingState } from "@/lib/use-booking";
 import { NightEditor } from "./host-panel";
 
 const MONTHS_AHEAD = 4;
-const monthIndex = ({ year, month }: JalaliMonth) => year * 12 + month;
+const monthIndex = ({ year, month }: CalendarMonth) => year * 12 + month;
 
 export function BookingCalendar({ state }: { state: BookingState }) {
   const { calendar, today, range, notice, hostMode } = state;
@@ -21,22 +23,22 @@ export function BookingCalendar({ state }: { state: BookingState }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="calendar-title" className="text-lg font-bold">
-            {hostMode ? "مدیریت تقویم" : "تاریخ اقامت"}
+            {hostMode ? T("Manage calendar", "مدیریت تقویم") : T("Your dates", "تاریخ اقامت")}
           </h2>
           <p className="text-sm text-muted" aria-live="polite">
             {hostMode
-              ? "یک شب را بزنید تا آن را ببندید، باز کنید یا قیمتش را عوض کنید."
+              ? T("Select a night to close it, open it, or change its price.", "یک شب را بزنید تا آن را ببندید، باز کنید یا قیمتش را عوض کنید.")
               : range.checkIn && range.checkOut
-                ? `${jalaliText(range.checkIn, true)} تا ${jalaliText(range.checkOut, true)}`
+                ? rangeText(range.checkIn, range.checkOut, true)
                 : range.checkIn
-                  ? `ورود ${jalaliText(range.checkIn, true)}؛ حالا روز خروج را بزنید.`
-                  : "روز ورود و بعد روز خروج را بزنید."}
+                  ? T(`Check-in: ${dateText(range.checkIn, true)}. Now choose your check-out day.`, `ورود ${dateText(range.checkIn, true)}؛ حالا روز خروج را بزنید.`)
+                  : T("Choose your check-in day, then your check-out day.", "روز ورود و بعد روز خروج را بزنید.")}
           </p>
         </div>
         {!hostMode && range.checkIn && (
           <button type="button" onClick={state.clearRange} className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-pine hover:bg-pine-soft">
             <Eraser className="size-4" aria-hidden />
-            پاک کردن
+            {T("Clear", "پاک کردن")}
           </button>
         )}
       </div>
@@ -45,9 +47,9 @@ export function BookingCalendar({ state }: { state: BookingState }) {
         <Months state={state} calendar={calendar} today={today} />
       ) : state.loadError ? (
         <div role="alert" className="mt-6 rounded-xl bg-danger-soft p-5 text-center text-sm">
-          تقویم بارگذاری نشد.{" "}
+          {T("The calendar could not be loaded.", "تقویم بارگذاری نشد.")}{" "}
           <button type="button" onClick={state.retryLoad} className="min-h-11 font-bold text-pine underline">
-            تلاش دوباره
+            {T("Try again", "تلاش دوباره")}
           </button>
         </div>
       ) : (
@@ -59,12 +61,12 @@ export function BookingCalendar({ state }: { state: BookingState }) {
       </p>
 
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-4 text-xs text-muted">
-        <li>قیمت هر شب به میلیون تومان</li>
+        <li>{T("Nightly prices in US dollars", "قیمت هر شب به میلیون تومان")}</li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3 rounded bg-copper-soft ring-1 ring-copper/40" aria-hidden /> آخر هفته (چهارشنبه و پنجشنبه) یا تعطیل؛ حداقل ۲ شب
+          <span className="size-3 rounded bg-copper-soft ring-1 ring-copper/40" aria-hidden /> {T("Weekend in Iran (Wednesday and Thursday nights) or holiday: 2-night minimum", "آخر هفته (چهارشنبه و پنجشنبه) یا تعطیل؛ حداقل ۲ شب")}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="text-muted/70 line-through">۱۲</span> پر شده
+          <span className="text-muted/70 line-through">{T("12", "۱۲")}</span> {T("Unavailable", "پر شده")}
         </li>
       </ul>
     </section>
@@ -73,7 +75,7 @@ export function BookingCalendar({ state }: { state: BookingState }) {
 
 function CalendarSkeleton() {
   return (
-    <div className="mt-6 grid gap-8 md:grid-cols-2" aria-label="در حال بارگذاری تقویم" role="status">
+    <div className="mt-6 grid gap-8 md:grid-cols-2" aria-label={T("Loading calendar", "در حال بارگذاری تقویم")} role="status">
       {[0, 1].map((month) => (
         <div key={month} className={`grid animate-pulse grid-cols-7 gap-1 ${month ? "max-md:hidden" : ""}`}>
           {Array.from({ length: 42 }, (_, i) => (
@@ -87,8 +89,8 @@ function CalendarSkeleton() {
 
 function Months({ state, calendar, today }: { state: BookingState; calendar: CalendarData; today: IsoDate }) {
   const { range, hostMode, flashed } = state;
-  const first = useMemo(() => toJalali(today), [today]);
-  const [month, setMonth] = useState<JalaliMonth>({ year: first.year, month: first.month });
+  const first = useMemo(() => calendarDate(today), [today]);
+  const [month, setMonth] = useState<CalendarMonth>({ year: first.year, month: first.month });
   const [hovered, setHovered] = useState<IsoDate | null>(null);
   const [editing, setEditing] = useState<IsoDate | null>(null);
   const [focusDay, setFocusDay] = useState<IsoDate | null>(null);
@@ -100,7 +102,7 @@ function Months({ state, calendar, today }: { state: BookingState; calendar: Cal
   if (range.checkIn !== seenCheckIn) {
     setSeenCheckIn(range.checkIn);
     if (range.checkIn) {
-      const target = toJalali(range.checkIn);
+      const target = calendarDate(range.checkIn);
       const distance = monthIndex(target) - monthIndex(month);
       if (distance < 0 || distance > 1) setMonth({ year: target.year, month: target.month });
     }
@@ -114,17 +116,18 @@ function Months({ state, calendar, today }: { state: BookingState; calendar: Cal
 
   const offset = monthIndex(month) - monthIndex(first);
   const months = [month, shiftMonth(month, 1)];
-  const tabStop = focusDay ?? range.checkIn ?? (offset === 0 ? today : monthDays(month)[0]);
+  const tabStop = focusDay ?? range.checkIn ?? (offset === 0 ? today : daysOfMonth(month)[0]);
   const limit = range.checkIn && !range.checkOut ? lastCheckOut(calendar, range.checkIn) : null;
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const date = (event.target as HTMLElement).dataset.date;
-    const steps: Record<string, number> = { ArrowLeft: 1, ArrowRight: -1, ArrowDown: 7, ArrowUp: -7 };
+    const forward = getLang() === "fa" ? -1 : 1; // Persian reads right to left.
+    const steps: Record<string, number> = { ArrowRight: forward, ArrowLeft: -forward, ArrowDown: 7, ArrowUp: -7 };
     if (!date || !(event.key in steps)) return;
     event.preventDefault();
     const next = addDays(date, steps[event.key]);
     if (!calendar.has(next)) return;
-    const target = toJalali(next);
+    const target = calendarDate(next);
     const distance = monthIndex(target) - monthIndex(month);
     if (distance < 0) setMonth(shiftMonth(month, -1));
     // On phones only one month is visible, so the hidden second one is not enough.
@@ -137,37 +140,37 @@ function Months({ state, calendar, today }: { state: BookingState; calendar: Cal
   return (
     <div className="mt-4">
       <div className="mb-2 flex items-center justify-between">
-        <MonthButton label="ماه قبل" disabled={offset <= 0} onClick={() => setMonth(shiftMonth(month, -1))}>
-          <ChevronRight className="size-5" aria-hidden />
+        <MonthButton label={T("Previous month", "ماه قبل")} disabled={offset <= 0} onClick={() => setMonth(shiftMonth(month, -1))}>
+          <ChevronRight className="size-5 ltr:rotate-180" aria-hidden />
         </MonthButton>
         <div className="grid flex-1 text-center font-bold md:grid-cols-2" aria-live="polite">
           {months.map((item, i) => (
             <span key={i} className={i ? "max-md:hidden" : ""}>
-              {MONTHS[item.month - 1]} {faPlain(item.year)}
+              {monthTitle(item)}
             </span>
           ))}
         </div>
-        <MonthButton label="ماه بعد" disabled={offset >= MONTHS_AHEAD} onClick={() => setMonth(shiftMonth(month, 1))}>
-          <ChevronLeft className="size-5" aria-hidden />
+        <MonthButton label={T("Next month", "ماه بعد")} disabled={offset >= MONTHS_AHEAD} onClick={() => setMonth(shiftMonth(month, 1))}>
+          <ChevronLeft className="size-5 ltr:rotate-180" aria-hidden />
         </MonthButton>
       </div>
 
       <div ref={grid} className="grid gap-8 md:grid-cols-2" onKeyDown={onKeyDown} onMouseLeave={() => setHovered(null)}>
         {months.map((item, i) => {
-          const days = monthDays(item);
+          const days = daysOfMonth(item);
           return (
             <div key={`${item.year}-${item.month}`} className={i ? "max-md:hidden" : ""}>
               <div className="grid grid-cols-7 pb-1 text-center text-xs text-muted" aria-hidden>
-                {WEEKDAYS_SHORT.map((name) => (
+                {weekHeader().map((name) => (
                   <span key={name}>{name}</span>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-y-1" role="group" aria-label={`${MONTHS[item.month - 1]} ${faPlain(item.year)}`}>
+              <div className="grid grid-cols-7 gap-y-1" role="group" aria-label={monthTitle(item)}>
                 {days.map((date, dayIndex) => (
                   <Day
                     key={date}
                     date={date}
-                    column={dayIndex === 0 ? persianColumn(date) + 1 : undefined}
+                    column={dayIndex === 0 ? weekColumn(date) + 1 : undefined}
                     night={date < today ? undefined : calendar.get(date)}
                     range={hostMode ? { checkIn: editing, checkOut: null } : range}
                     previewEnd={hostMode ? null : hovered}
@@ -224,7 +227,7 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
   if (!night) {
     return (
       <span style={style} className="grid h-13 place-items-center text-sm text-muted/50">
-        {jalaliDay(date)}
+        {dayNumber(date)}
       </span>
     );
   }
@@ -241,12 +244,12 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
   const peak = isPeak(night.kind);
   const solid = isStart || (isEnd && Boolean(checkOut));
 
-  const status = { available: "", booked: "پر شده", blocked: hostMode ? "بسته" : "پر شده" }[night.status];
-  const label = [jalaliText(date, true), taken ? status : toman(night.price), night.label ?? (night.kind === "weekend" ? "نرخ آخر هفته" : ""), isStart ? "روز ورود" : isEnd ? "روز خروج" : checkOutOnly ? "فقط برای خروج" : ""]
+  const status = { available: "", booked: T("Unavailable", "پر شده"), blocked: hostMode ? T("Closed", "بسته") : T("Unavailable", "پر شده") }[night.status];
+  const label = [dateText(date, true), taken ? status : money(night.price), night.label ?? (night.kind === "weekend" ? T("Weekend rate", "نرخ آخر هفته") : ""), isStart ? T("Check-in day", "روز ورود") : isEnd ? T("Check-out day", "روز خروج") : checkOutOnly ? T("Check-out only", "فقط برای خروج") : ""]
     .filter(Boolean)
-    .join("، ");
+    .join(T(", ", "، "));
 
-  const band = between ? "bg-pine-soft" : end && isStart ? "bg-linear-to-l from-transparent from-50% to-pine-soft to-50%" : end && isEnd ? "bg-linear-to-r from-transparent from-50% to-pine-soft to-50%" : "";
+  const band = between ? "bg-pine-soft" : end && isStart ? "from-transparent ltr:bg-linear-to-r rtl:bg-linear-to-l from-50% to-pine-soft to-50%" : end && isEnd ? "from-transparent ltr:bg-linear-to-l rtl:bg-linear-to-r from-50% to-pine-soft to-50%" : "";
 
   const face = solid
     ? "bg-pine text-white"
@@ -278,9 +281,9 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
         onClick={() => onPick(date)}
         className={`flex h-13 w-full flex-col items-center justify-center rounded-xl leading-tight transition-colors duration-100 ${face} ${flashed ? "animate-flash" : ""}`}
       >
-        <span className={`text-sm font-semibold ${muted ? "font-normal line-through" : ""}`}>{jalaliDay(date)}</span>
+        <span className={`text-sm font-semibold ${muted ? "font-normal line-through" : ""}`}>{dayNumber(date)}</span>
         <span className={`mt-0.5 text-[0.6875rem] ${solid || (hostMode && night.status === "blocked") ? "text-white/90" : peak && !muted ? "font-semibold text-copper" : "text-muted"}`}>
-          {taken && (hostMode || !isEnd) ? (hostMode ? (night.status === "blocked" ? "بسته" : "رزرو") : checkOutOnly ? "خروج" : "پر") : compactPrice(night.price)}
+          {taken && (hostMode || !isEnd) ? (hostMode ? (night.status === "blocked" ? T("Closed", "بسته") : T("Booked", "رزرو")) : checkOutOnly ? T("Out", "خروج") : T("Taken", "پر")) : compactPrice(night.price)}
         </span>
       </button>
     </div>

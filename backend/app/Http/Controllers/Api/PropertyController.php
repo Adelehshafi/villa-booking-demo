@@ -27,7 +27,7 @@ class PropertyController extends Controller
 
         // Keep one request from asking for years of data.
         if (CarbonImmutable::parse($range['from'])->diffInDays($range['to']) > 200) {
-            throw ValidationException::withMessages(['to' => 'بازهٔ درخواستی بیش از حد بزرگ است.']);
+            throw ValidationException::withMessages(['to' => __('The requested date range is too long.')]);
         }
 
         return response()
