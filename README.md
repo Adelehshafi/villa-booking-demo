@@ -93,3 +93,7 @@ Photos are from [Pixabay](https://pixabay.com), with photographers listed in [cr
 [Aurelia Atelier](https://adelehshafi.github.io/aurelia-atelier/?lang=en) applies booking to a clinic. [OmniSync Pro](https://adelehshafi.github.io/ecommerce-erp-sync-demo/) handles simultaneous sales, also with a Laravel back end.
 
 To discuss a similar project, see [github.com/Adelehshafi](https://github.com/Adelehshafi).
+
+## License
+
+The code is available under the [MIT License](LICENSE). Photos and fonts keep their own licenses.
