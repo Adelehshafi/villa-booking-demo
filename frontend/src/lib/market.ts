@@ -28,7 +28,7 @@ export const IRAN: Market = {
 };
 
 const HOLIDAY_PRICE = 9_800_000;
-const US_HOLIDAYS: Record<string, () => string> = {
+const US_HOLIDAYS: Record<string, (() => string) | undefined> = {
   "12-24": () => T("Christmas", "کریسمس"),
   "12-25": () => T("Christmas", "کریسمس"),
   "12-31": () => T("New Year", "سال نو میلادی"),
