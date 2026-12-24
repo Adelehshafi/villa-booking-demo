@@ -1,83 +1,92 @@
-# Villa Booking Demo with Laravel and Next.js
+# Villa Booking Demo
 
-**English** | [فارسی](README.fa.md)
+A villa reservation system that shows how double bookings happen and how to prevent them.
 
-A small but complete villa booking app. It focuses on the failures booking sites run into most: two bookings for the same dates, wrong prices, dates that shift by a day, expired sessions, and poor SEO.
+**[Open the live demo](https://adelehshafi.github.io/villa-booking-demo/)** · [Persian version](https://adelehshafi.github.io/villa-booking-demo/?lang=fa) · [Persian README](README.fa.md)
 
-**[View the live demo](https://adelehshafi.github.io/villa-booking-demo/)**
+> **Status:** Client-side interactive demo. No live backend or payments connected. This repository also contains the Laravel API and its tests, which you can run locally. The villa, host, rating, and prices are made up.
 
 ![The villa page](docs/villa.jpg)
 
-> The villa, host, rating, and prices are made up. The live demo runs on static hosting without PHP, so its server is simulated in the browser. The real Laravel code is in the `backend` folder, and the Next.js page can connect to it directly.
+## The business problem
 
-## Where to start
+A double booking costs a host a refund, a bad review, and sometimes a guest with nowhere to stay. Other faults are quieter: a charge for the check-out day, a date that moves by one, or two bookings after a lost connection.
 
-1. In the live demo, open **Laravel API simulator and error log**.
-2. Press **Simultaneous booking conflict** and watch how the calendar and the requests respond.
-3. Open the **Code before and after** tab to see the cause of each failure and its fix.
-4. Turn on **Host mode**, close a night, and check the result in the guest calendar.
+## Try it in 60 seconds
 
-![The console, with code before and after](docs/console.jpg)
+1. Open **Laravel API simulator and error log**.
+2. Run **Simultaneous booking conflict** and watch the later request receive `409`.
+3. Open the **Code before and after** tab to compare the cause with the fix.
+4. Select dates in the calendar and check the nightly prices and total.
+5. Turn on **Host mode**, close a night, and check it in the guest calendar.
+6. Switch to Persian with the **فارسی** button. The calendar changes to Jalali.
 
-## Failures, fixes, and tests
+## Architecture and edge cases
 
-| Failure | Fix | Test |
-|---|---|---|
-| Two people book the same dates | A lock on the villa row, plus `unique(property_id, night)` in the database | [ConcurrentBookingTest](backend/tests/Feature/ConcurrentBookingTest.php), with 8 real PHP processes |
-| The check-out day is charged, or the weekend rate lands on the wrong day | A half-open range of nights, and the Iranian weekend in the settings | [PricingTest](backend/tests/Feature/PricingTest.php) and the [shared pricing cases](contracts/pricing-cases.json) |
-| A lost connection creates two bookings | An `Idempotency-Key` that stays the same on every retry | [BookingApiTest](backend/tests/Feature/BookingApiTest.php) |
-| A guest is charged a total they never saw | `expected_total` is compared with the server's price, and a mismatch returns 409 | [BookingApiTest](backend/tests/Feature/BookingApiTest.php) |
-| Dates move back by one day | Dates are plain calendar days, with no time or time zone | [lib.test.ts](frontend/tests/lib.test.ts) |
-| A 419 error clears the form | The token is refreshed once and the same request is repeated | [lib.test.ts](frontend/tests/lib.test.ts) |
-| Browsing the calendar uses up the sign-in limit | A separate rate limit for each kind of request | [HostCalendarTest](backend/tests/Feature/HostCalendarTest.php) |
-| Google sees an empty page | Complete HTML from the server, with a title, canonical link, and structured data | [seo-check.mjs](frontend/tests/seo-check.mjs) |
+The live page simulates the API. The Laravel code and tests below are in this repository.
 
-The faulty code in this table was written for this demo and lives only in [tests/Legacy](backend/tests/Legacy/LegacyBooking.php), so the tests can prove that each failure really happens.
+| Problem or failure | How the demo handles it | Production pattern |
+| --- | --- | --- |
+| Two guests book the same nights | The later request gets `409` | Row lock plus a unique rule on property and night ([ConcurrentBookingTest.php](backend/tests/Feature/ConcurrentBookingTest.php)) |
+| A lost connection creates two bookings | Every retry reuses one `Idempotency-Key` | First result stored on the server ([test](backend/tests/Feature/BookingApiTest.php)) |
+| The check-out day is charged | Nights are a range that excludes check-out | Shared pricing cases for both sides ([test](backend/tests/Feature/PricingTest.php)) |
+| The price changes before payment | A different total returns `409` | Server compares the expected total ([test](backend/tests/Feature/BookingApiTest.php)) |
+| An expired session clears the form | After `419`, the token is refreshed and the request repeated once | Same behaviour in the client ([test](frontend/tests/lib.test.ts)) |
 
-## Technical decisions
+`ConcurrentBookingTest.php` is the included concurrency reference test. It uses eight real PHP processes on SQLite. The lock is written for MySQL and PostgreSQL too, but it should also be tested there before production use.
 
-- **Only the server decides the final price.** The browser shows an estimate right away, but the booking button stays disabled until the server confirms it.
-- **409 means a conflict, and 422 means invalid input.** The client acts on the `code` field, never on the message text.
-- **Dates are held for 15 minutes.** Unpaid dates count as available as soon as the hold ends, even before the scheduled cleanup runs.
-- **English is the default, and Persian is one click away.** English uses the Gregorian calendar and US dollars at a fixed sample rate; Persian uses the Jalali calendar and toman. The API always stores ISO dates and toman, and its messages follow the `Accept-Language` header.
-- **The client is the same in both setups.** The simulated server returns the same routes, status codes, and JSON; only the transport layer changes.
+## Flow
 
-## Running it
+```text
+Guest A --+                                 +--> 201 booked
+          |                                 |
+          +--> Lock villa --> Nights free? -+
+          |                                 |
+Guest B --+                                 +--> 409 choose other dates
 
-Without PHP, using the simulated server:
-
-```bash
-cd frontend
-npm install
-npm run dev
+Retry with the same Idempotency-Key --> the first result is returned
 ```
 
-With the real Laravel API (PHP 8.2 or later and Composer):
+## Security, accessibility, and scope
+
+| In this browser demo | Added by a production backend |
+| --- | --- |
+| API responses are simulated with the same routes and status codes | The Laravel API deployed with a production database |
+| Payment is a test flow | A gateway verified on the server |
+| Host mode is open for the demo | Real sign-in and permissions |
+| Limits and session errors are simulated | Server rate limits, secret storage, and monitoring |
+
+The demo has not had a formal accessibility or security audit.
+
+## Local preview
+
+1. Download the repository and open `index.html` in a browser. No build step is required.
+2. To host it, publish the repository with GitHub Pages.
+
+To run the real API (PHP 8.2 or later and Composer):
 
 ```bash
 cd backend
-composer run setup        # installs, migrates and prints the sample host login
+composer run setup   # installs, migrates, and prints the sample host login
 php artisan serve
+composer run check   # code style, static analysis, and tests
+```
 
-# in another terminal
+To connect the front end, in another terminal:
+
+```bash
 cd frontend
 cp .env.example .env.local
 npm install
 npm run dev
 ```
 
-Tests:
+## Credits
 
-```bash
-cd backend && composer run check            # Pint, PHPStan, PHPUnit
-cd frontend && npm test && npm run lint && npm run typecheck
-npm run build:standalone && npm run check:seo   # rebuilds ../index.html
-```
+Photos are from [Pixabay](https://pixabay.com), with photographers listed in [credits.json](frontend/public/photos/credits.json). The Vazirmatn font is used under the OFL license.
 
-## Before using this in a real project
+## Related demos and contact
 
-- Payment is a test flow. A real gateway must be verified on the server. The `demo-pay` route is not registered in production.
-- The tests run on SQLite. The lock is written to work on MySQL and PostgreSQL too, but it should be tested there as well.
-- The live demo is marked `noindex` because the villa is not real.
+[Aurelia Atelier](https://adelehshafi.github.io/aurelia-atelier/?lang=en) applies booking to a clinic. [OmniSync Pro](https://adelehshafi.github.io/ecommerce-erp-sync-demo/) handles simultaneous sales, also with a Laravel back end.
 
-Photos are from [Pixabay](https://pixabay.com), and the photographers are listed in [credits.json](frontend/public/photos/credits.json). The Vazirmatn font is used under the OFL license.
+To discuss a similar project, see [github.com/Adelehshafi](https://github.com/Adelehshafi).
