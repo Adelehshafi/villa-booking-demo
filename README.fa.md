@@ -88,7 +88,7 @@ npm run build:standalone && npm run check:seo   # rebuilds ../index.html
 
 - پرداخت آزمایشی است. درگاه واقعی باید سمت سرور تأیید شود؛ مسیر `demo-pay` در محیط production ثبت نمی‌شود.
 - تست‌ها روی SQLite اجرا شده‌اند. قفل طوری نوشته شده که روی MySQL و PostgreSQL هم کار کند، ولی باید آنجا هم تست شود.
-- دموی زنده `noindex` است، چون ویلا واقعی نیست.
+- دموی زنده در گوگل دیده می‌شود و در عنوانش نوشته شده که نمونه است، چون ویلا واقعی نیست.
 
 عکس‌ها از [Pixabay](https://pixabay.com) هستند و نام عکاس‌ها در [credits.json](frontend/public/photos/credits.json) آمده است. فونت وزیرمتن با مجوز OFL استفاده شده است.
 

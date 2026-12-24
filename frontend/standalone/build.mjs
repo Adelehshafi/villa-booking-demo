@@ -31,7 +31,7 @@ try {
     }),
   ]);
 
-  const { render, meta, headScript, jsonLd, files } = await import(pathToFileURL(server).href);
+  const { render, meta, headScript, files } = await import(pathToFileURL(server).href);
   const base64 = (path) => readFileSync(join(root, path)).toString("base64");
   const icon = Buffer.from(readFileSync(join(root, "src/app/icon.svg"))).toString("base64");
 
@@ -42,19 +42,19 @@ try {
 <script>${headScript}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${meta.title}</title>
-<meta name="description" content="${meta.description}">
-<meta name="robots" content="noindex, follow">
+<meta name="description" content="Portfolio demo of a booking app. This villa cannot be rented. ${meta.description}">
+<meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1b5a4e">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="${meta.title}">
-<meta property="og:description" content="${meta.description}">
+<meta property="og:description" content="Portfolio demo of a booking app. This villa cannot be rented. ${meta.description}">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${url}og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml;base64,${icon}">
-<script type="application/ld+json">${JSON.stringify(jsonLd(url)).replace(/</g, "\\u003c")}</script>
+<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebPage", name: "Villa Booking Demo", description: "Portfolio demo of a booking app. This villa cannot be rented.", url })}</script>
 <style>@font-face{font-family:Vazirmatn;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${base64("src/fonts/Vazirmatn.woff2")}) format("woff2")}</style>
 <style>${readFileSync(css, "utf8")}</style>
 </head>

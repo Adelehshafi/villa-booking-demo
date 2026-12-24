@@ -4,7 +4,7 @@ import type { Property } from "./types";
 
 /** Shared by the Next.js page and the standalone build. */
 export function pageMeta() {
-  return { title: `${content().title} | ${T("Vacation Rental", "اجارهٔ روزانه")}`, description: content().summary };
+  return { title: `${content().title} | ${T("Vacation Rental Demo", "نمونهٔ اجارهٔ روزانه")}`, description: content().summary };
 }
 
 /** No rating here on purpose: the one on the page is sample text, and Google treats made-up ratings as spam. */
