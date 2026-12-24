@@ -1,18 +1,19 @@
 "use client";
 
 import { Banknote, CircleCheck, CreditCard, LoaderCircle, Printer, Timer, TimerOff } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { villa, VILLA_CODE } from "@/lib/content";
 import { counted, fullDate, isPhone, localDigits, money, num, phoneError, rangeText } from "@/lib/format";
-import { T } from "@/lib/lang";
+import { retell, T } from "@/lib/lang";
 import type { Booking } from "@/lib/types";
 import type { BookingState } from "@/lib/use-booking";
+import { useSecondsLeft } from "@/lib/use-seconds-left";
 import { PriceBreakdown } from "./booking-card";
 import { Button, Field, inputClass, Modal } from "./ui";
 
 const gateways = () => [
-  { id: "zarinpal", title: T("Card payment", "زرین‌پال"), note: T("All major cards", "همهٔ کارت‌های عضو شتاب"), icon: CreditCard },
-  { id: "mellat", title: T("Online banking", "به‌پرداخت ملت"), note: T("Direct bank gateway", "درگاه مستقیم بانکی"), icon: CreditCard },
+  { id: "zarinpal", title: T("Card", "زرین‌پال"), note: T("Stripe-style test checkout, simulated", "همهٔ کارت‌های عضو شتاب"), icon: CreditCard },
+  { id: "mellat", title: T("Digital wallet", "به‌پرداخت ملت"), note: T("Apple Pay or Google Pay style, simulated", "درگاه مستقیم بانکی"), icon: CreditCard },
   { id: "card", title: T("Bank transfer", "کارت‌به‌کارت شرکتی"), note: T("Confirmed manually by support", "تأیید دستی توسط پشتیبانی"), icon: Banknote },
 ];
 
@@ -80,16 +81,16 @@ function GuestStep({ state }: { state: BookingState }) {
           {[rangeText(range.checkIn, range.checkOut, true), counted(quote.nights_count, "night", "شب"), counted(state.guests.adults + state.guests.children, "guest", "نفر")].join(T(", ", "، "))}
         </span>
       </p>
-      <Field id={`${id}-name`} label={T("Full name", "نام و نام خانوادگی")} error={errors.name}>
+      <Field id={`${id}-name`} label={T("Full name", "نام و نام خانوادگی")} error={retell(errors.name)}>
         <input id={`${id}-name`} autoComplete="name" aria-invalid={Boolean(errors.name)} aria-describedby={`${id}-name-note`} className={inputClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
       </Field>
-      <Field id={`${id}-phone`} label={T("Mobile number", "شمارهٔ موبایل")} error={errors.phone} hint={T("This is a demo, so you don’t need to use a real number.", "با رقم فارسی یا انگلیسی. چون نمونه است، شمارهٔ واقعی لازم نیست.")}>
+      <Field id={`${id}-phone`} label={T("Mobile number", "شمارهٔ موبایل")} error={retell(errors.phone)} hint={T("This is a demo, so you don’t need to use a real number.", "با رقم فارسی یا انگلیسی. چون نمونه است، شمارهٔ واقعی لازم نیست.")}>
         <input id={`${id}-phone`} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder={T("+1 202 555 0123", "۰۹۱۲۳۴۵۶۷۸۹")} aria-invalid={Boolean(errors.phone)} aria-describedby={`${id}-phone-note`} className={`${inputClass}`} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
       </Field>
       <PriceBreakdown quote={quote} pendingVoucher={!quoteIsConfirmed && state.voucher !== null} />
       {errors.other && (
         <p role="alert" className="text-sm text-danger">
-          {errors.other}
+          {retell(errors.other)}
         </p>
       )}
       <Button type="submit" className="min-h-12 text-base" disabled={busy || !quoteIsConfirmed}>
@@ -98,29 +99,6 @@ function GuestStep({ state }: { state: BookingState }) {
       </Button>
     </form>
   );
-}
-
-/** Counts to the server's deadline, so a sleeping tab still shows the right time. */
-function useSecondsLeft(deadline: string | null, onEnd: () => void): number | null {
-  const [left, setLeft] = useState<number | null>(null);
-  useEffect(() => {
-    if (!deadline) return;
-    const tick = () => {
-      const seconds = Math.max(0, Math.ceil((Date.parse(deadline) - Date.now()) / 1000));
-      setLeft(seconds);
-      if (seconds === 0) {
-        clearInterval(timer);
-        onEnd();
-      }
-    };
-    const timer = setInterval(tick, 1000);
-    const first = setTimeout(tick, 0);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(first);
-    };
-  }, [deadline, onEnd]);
-  return left;
 }
 
 function PaymentStep({ state, booking }: { state: BookingState; booking: Booking }) {

@@ -2,27 +2,31 @@
 
 import {
   Bath, BedDouble, Cigarette, CircleCheck, CircleX, CookingPot, DoorOpen, Flame, Gamepad2, Heart, IdCard,
-  Info, KeyRound, LogOut, MapPin, PartyPopper, PawPrint, Share2, ShieldCheck, Star, TriangleAlert, Users, Waves, X,
+  Info, KeyRound, LogOut, MapPin, Moon, PartyPopper, PawPrint, Route, Share2, ShieldCheck, Sun, TriangleAlert, Users, Waves, X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Transport } from "@/lib/api/client";
 import type { Simulator } from "@/lib/api/simulator";
 import { amenities, cancellation, REPO_URL, rules, villa, VILLA_CODE } from "@/lib/content";
-import { switchLang, T } from "@/lib/lang";
+import { getKit, setDesk, type InspectorTab } from "@/lib/kit";
+import { getLang, showLang, T } from "@/lib/lang";
+import { isDark, onTheme, toggleTheme } from "@/lib/theme";
 import { useBooking, type BookingState, type Toast } from "@/lib/use-booking";
 import { ApiConsole } from "./api-console";
-import { BookingCard, MobileBar } from "./booking-card";
+import { BookingCard } from "./booking-card";
 import { BookingCalendar } from "./calendar";
 import { Checkout } from "./checkout";
+import { Dock } from "./dock";
 import { Gallery } from "./gallery";
 import { HostPanel, LoginModal } from "./host-panel";
+import { LangContext } from "./language-root";
 
 const AMENITY_ICONS = { pool: Waves, game: Gamepad2, kitchen: CookingPot, comfort: ShieldCheck };
 const RULE_ICONS = { in: DoorOpen, out: LogOut, party: PartyPopper, pet: PawPrint, smoke: Cigarette, id: IdCard };
 
 const specs = () => [
   { icon: Users, title: T("6 guests", "۶ نفر"), text: T("Up to 4 extra", "تا ۴ نفر اضافه") },
-  { icon: BedDouble, title: T("3 bedrooms", "۳ خواب مستر"), text: T("All en suite: 3 double beds and 4 floor beds", "۳ تخت دابل، ۴ دست رختخواب") },
+  { icon: BedDouble, title: T("3 bedrooms", "۳ خواب مستر"), text: T("All en suite: 3 double beds and 2 sofa beds", "۳ تخت دابل، ۴ دست رختخواب") },
   { icon: Bath, title: T("3 bathrooms", "۳ حمام"), text: T("One for each bedroom", "و سرویس بهداشتی") },
   { icon: Flame, title: T("Heated pool", "استخر آبگرم"), text: T("Outdoor, open all year", "روباز و چهارفصل") },
 ];
@@ -30,11 +34,42 @@ const specs = () => [
 export function VillaPage({ transport, simulator }: { transport: Transport; simulator: Simulator | null }) {
   const state = useBooking(transport, simulator);
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [tab, setTab] = useState<InspectorTab>("live");
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  const lang = useContext(LangContext);
+
+  // Whoever closes the Inspector gets back to the button that opened it.
+  useEffect(() => {
+    if (wasOpen.current && !consoleOpen) opener.current?.focus({ preventScroll: true });
+    wasOpen.current = consoleOpen;
+  }, [consoleOpen]);
+
+  useEffect(() => {
+    getKit();
+  }, []);
+  useEffect(() => {
+    const inspect = (next: InspectorTab) => {
+      setTab(next);
+      setConsoleOpen(true);
+    };
+    setDesk({
+      inspect,
+      toggleHost: state.toggleHostMode,
+      run: state.hasSimulator
+        ? (name) => {
+            inspect("live");
+            if (!state.runningScenario) void state.runScenario(name);
+          }
+        : null,
+    });
+  });
 
   return (
-    <div className={consoleOpen ? "pb-(--console-height)" : "max-lg:pb-24"}>
+    <div className={consoleOpen ? "pb-(--console-height)" : "pb-20 lg:pb-14"}>
+      <a href="#main" className="skip-link">{T("Skip to content", "رفتن به محتوا")}</a>
       <Header state={state} />
-      <main className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
+      <main id="main" className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
         <TitleBlock state={state} />
         <Gallery />
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23.5rem]">
@@ -56,8 +91,7 @@ export function VillaPage({ transport, simulator }: { transport: Transport; simu
         </div>
       </main>
       <Footer state={state} />
-      {!state.hostMode && !consoleOpen && <MobileBar state={state} />}
-      <ApiConsole state={state} open={consoleOpen} onToggle={() => setConsoleOpen(!consoleOpen)} />
+      {consoleOpen ? <ApiConsole key={lang} state={state} tab={tab} onTab={setTab} onClose={() => setConsoleOpen(false)} /> : <Dock state={state} opener={opener} onInspect={() => setConsoleOpen(true)} />}
       <Checkout state={state} />
       <LoginModal state={state} />
       <Toasts state={state} />
@@ -66,29 +100,38 @@ export function VillaPage({ transport, simulator }: { transport: Transport; simu
 }
 
 function Header({ state }: { state: BookingState }) {
+  const dark = useSyncExternalStore(onTheme, isDark, () => false);
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <p className="flex items-center gap-2 text-lg font-extrabold">
-          <KeyRound className="size-6 text-pine" aria-hidden /> {T("Denjsara", "دنج‌سرا")}
-          <span className="rounded-md bg-copper-soft px-2 py-0.5 text-xs font-semibold text-copper">{T("Demo", "نمونه")}</span>
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-3 sm:px-6">
+        <p className="flex min-w-0 items-center gap-2 font-extrabold sm:text-lg">
+          <KeyRound className="size-6 shrink-0 text-pine max-[400px]:hidden" aria-hidden /> {T("Shoreline", "دنج‌سرا")}
+          <span className="rounded-md bg-copper-soft px-2 py-0.5 text-xs font-semibold text-copper max-sm:hidden">{T("Demo", "نمونه")}</span>
         </p>
-        <div className="flex items-center sm:gap-2">
-          <button type="button" onClick={switchLang} lang={T("fa", "en")} className="min-h-11 rounded-xl px-2 text-sm font-semibold hover:bg-canvas sm:px-3">
-            {T("فارسی", "English")}
-          </button>
+        <div className="flex shrink-0 items-center sm:gap-2">
           <button
             type="button"
+            id="host-mode"
             role="switch"
             aria-checked={state.hostMode}
             onClick={state.toggleHostMode}
-            className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-canvas min-[375px]:whitespace-nowrap sm:gap-2.5 sm:px-3"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl px-1 text-sm font-semibold hover:bg-canvas sm:px-3"
           >
-            {T("Host mode", "حالت میزبان")}
+            <span className="whitespace-nowrap max-sm:sr-only">{T("Host mode", "حالت میزبان")}</span>
             <span className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors ${state.hostMode ? "bg-pine" : "bg-muted/50"}`} aria-hidden>
-              <span className={`size-5 rounded-full bg-white shadow transition-transform ${state.hostMode ? "ltr:translate-x-5 rtl:-translate-x-5" : ""}`} />
+              <span className={`grid size-5 place-items-center rounded-full bg-white text-[#17272b] shadow transition-transform ${state.hostMode ? "ltr:translate-x-5 rtl:-translate-x-5" : ""}`}><KeyRound className="size-3" /></span>
             </span>
           </button>
+          <button type="button" onClick={toggleTheme} aria-label={dark ? T("Light mode", "حالت روشن") : T("Dark mode", "حالت تیره")} title={dark ? T("Light mode", "حالت روشن") : T("Dark mode", "حالت تیره")} className="grid size-11 place-items-center rounded-xl hover:bg-canvas">
+            {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
+          </button>
+          <div id="language" role="group" aria-label={T("Language", "زبان")} className="flex rounded-xl border border-line">
+            {(["en", "fa"] as const).map((lang) => (
+              <button key={lang} type="button" aria-pressed={getLang() === lang} onClick={() => showLang(lang)} className="min-h-11 min-w-11 rounded-xl text-sm font-bold text-muted hover:text-ink aria-pressed:bg-pine-soft aria-pressed:text-pine">
+                {lang.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </header>
@@ -120,19 +163,19 @@ function TitleBlock({ state }: { state: BookingState }) {
         </p>
         <h1 className="text-2xl font-extrabold leading-snug sm:text-3xl">{villa().title}</h1>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span className="flex items-center gap-1">
-            <Star className="size-4 fill-copper text-copper" aria-hidden />
-            <strong>{villa().rating}</strong> <span className="text-muted">{T(`from ${villa().reviews} reviews (sample)`, `از ${villa().reviews} نظر (نمونه)`)}</span>
-          </span>
           <span className="flex items-center gap-1 font-semibold text-pine">
-            <ShieldCheck className="size-4" aria-hidden /> {T("Top host", "میزبان برتر")}
+            <ShieldCheck className="size-4" aria-hidden /> {T("Entire villa", "ویلای دربست")}
           </span>
           <span className="text-muted">
             {T("Property code:", "کد ملک:")} <bdi>{VILLA_CODE}</bdi>
           </span>
         </p>
+        <p className="mt-1.5 max-w-[80ch] text-sm font-semibold text-copper">{T("Client-side interactive architecture demo with simulated data. This villa cannot be rented.", "نمونهٔ تعاملی معماری در مرورگر، با دادهٔ شبیه‌سازی‌شده. این ویلا قابل اجاره نیست.")}</p>
       </div>
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
+        <button type="button" onClick={() => getKit().startTour()} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-pine-soft">
+          <Route className="size-4" aria-hidden /> {T("One-minute tour", "تور یک‌دقیقه‌ای")}
+        </button>
         <button type="button" onClick={share} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-pine-soft">
           <Share2 className="size-4" aria-hidden /> {T("Share", "اشتراک")}
         </button>
@@ -241,8 +284,8 @@ function Footer({ state }: { state: BookingState }) {
     <footer className="mt-14 border-t border-line bg-surface">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm text-muted sm:px-6">
         <p className="max-w-[70ch]">
-          {T("This page is a technical demo. The villa, host, rating, and prices are made up, and no real booking or payment takes place. Photos are from Pixabay.", "این صفحه نمونهٔ فنی است. ویلا، میزبان، امتیاز و قیمت‌ها ساختگی‌اند و رزرو یا پرداخت واقعی انجام نمی‌شود. عکس‌ها از Pixabay هستند.")}
-          {state.hasSimulator && T(" The server is simulated on this page. The real Laravel code is on GitHub.", " سرور در این صفحه شبیه‌سازی شده و کد واقعی Laravel در گیت‌هاب است.")}
+          {T("This page is a technical demo. The villa, host, and prices are made up, and no real booking or payment takes place. Photos are from Pixabay.", "این صفحه نمونهٔ فنی است. ویلا، میزبان و قیمت‌ها ساختگی‌اند و رزرو یا پرداخت واقعی انجام نمی‌شود. عکس‌ها از Pixabay هستند.")}
+          {state.hasSimulator && T(" The server is simulated on this page. The real Laravel code is on GitHub. It stores whole Iranian toman, which this page shows in US dollars at a fixed sample rate.", " سرور در این صفحه شبیه‌سازی شده و کد واقعی Laravel در گیت‌هاب است.")}
         </p>
         <a href={REPO_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold text-pine hover:underline">
           {T("Laravel and Next.js code on GitHub", "کد Laravel و Next.js در گیت‌هاب")}
@@ -304,7 +347,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: (id: number) => 
           </button>
         )}
       </div>
-      <button type="button" onClick={() => onClose(toast.id)} aria-label={T("Dismiss message", "بستن پیام")} className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas">
+      <button type="button" onClick={() => onClose(toast.id)} aria-label={T("Dismiss message", "بستن پیام")} className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas">
         <X className="size-4" aria-hidden />
       </button>
     </div>

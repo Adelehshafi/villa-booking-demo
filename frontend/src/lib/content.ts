@@ -1,15 +1,13 @@
 import { T } from "./lang";
 
-/** Sample content. The villa, the host and the rating are made up for this demo. */
+/** Sample content. The villa and the host are made up for this demo. */
 export const REPO_URL = "https://github.com/Adelehshafi/villa-booking-demo";
 
 export const VILLA_CODE = "VB-804";
 
 export const villa = () => ({
-  title: T("Modern Pool Villa in Chaboksar", "ویلا مدرن استخردار چابکسر"),
-  location: T("Seaside area, Chaboksar, Gilan, Iran", "گیلان، چابکسر، منطقه ساحلی"),
-  rating: T("4.94", "۴٫۹۴"),
-  reviews: T("78", "۷۸"),
+  title: T("Modern Pool Villa in Carmel", "ویلا مدرن استخردار چابکسر"),
+  location: T("Near the beach, Carmel, California", "گیلان، چابکسر، منطقه ساحلی"),
   summary: T(
     "A three-bedroom villa with a heated pool, a game room, and a private yard, set between the forest and the sea. Ideal for families and groups of up to 10.",
     "ویلای سه‌خوابه با استخر آبگرم، اتاق بازی و حیاط اختصاصی؛ بین جنگل و دریا، مناسب خانواده و گروه‌های تا ۱۰ نفر.",

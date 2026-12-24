@@ -4,7 +4,7 @@
 
 @theme {
   --font-sans: var(--font-vazirmatn, "Vazirmatn"), Tahoma, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-mono: var(--font-jetbrains, "JetBrains Mono"), ui-monospace, "Cascadia Code", Consolas, monospace;
 
   --color-canvas: #f5f8f7;
   --color-surface: #ffffff;
@@ -13,6 +13,7 @@
   --color-line: #dfe7e5;
   --color-pine: #1b5a4e;
   --color-pine-deep: #123f37;
+  --color-on-pine: #ffffff;
   --color-pine-soft: #e6f1ee;
   --color-copper: #a8501a;
   --color-copper-soft: #fbf0e7;
@@ -35,7 +36,7 @@
     from { opacity: 0; transform: translateY(24px); }
   }
   @keyframes flash {
-    50% { background-color: #f6c7c2; }
+    50% { background-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-surface)); }
   }
 }
 
@@ -43,10 +44,59 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
+    scroll-padding-bottom: 5rem;
     -webkit-text-size-adjust: 100%;
   }
   html[lang="en"] {
-    --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-sans: var(--font-jakarta, "Plus Jakarta Sans"), var(--font-vazirmatn, "Vazirmatn"), "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media screen {
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --color-canvas: #0d1617;
+      --color-surface: #142123;
+      --color-ink: #e6efed;
+      --color-muted: #9fb2b2;
+      --color-line: #2a3b3d;
+      --color-pine: #74c6b1;
+      --color-pine-deep: #93d8c6;
+      --color-pine-soft: #17332e;
+      --color-on-pine: #06201a;
+      --color-copper: #f0aa7c;
+      --color-copper-soft: #35241a;
+      --color-danger: #ffa39b;
+      --color-danger-soft: #3b1f1d;
+      --color-night: #070e10;
+    }
+  }
+  /* The shared tools (command palette, tour, trace, audit) wear the colours of this page. */
+  :root {
+    --dk-ink: var(--color-ink);
+    --dk-soft: var(--color-muted);
+    --dk-line: var(--color-line);
+    --dk-raise: var(--color-surface);
+    --dk-panel: var(--color-surface);
+    --dk-accent: var(--color-pine);
+    --dk-on: var(--color-on-pine);
+    --dk-mono: var(--font-mono);
+  }
+  [data-console] {
+    color-scheme: dark;
+    --dk-ink: #f1f5f9;
+    --dk-soft: #b6c3cc;
+    --dk-line: var(--color-night-line);
+    --dk-raise: #18282c;
+    --dk-panel: var(--color-night);
+    --dk-accent: #6ee7b7;
+    --dk-on: #06201a;
+    --dk-code-bg: #050b0c;
+    --dk-code-ink: #d9e6e3;
+    --dk-ok: #6ee7b7;
+    --dk-ok-bg: #12332a;
+    --dk-warn: #fcd34d;
+    --dk-warn-bg: #3a2f10;
+    --dk-bad: #fda4af;
+    --dk-bad-bg: #421c22;
   }
   /* Set by the head script until the page has been rendered in Persian. */
   .lang-wait body {
@@ -68,6 +118,7 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.8;
+    font-variant-numeric: tabular-nums;
   }
   html[lang="en"] body {
     line-height: 1.65;
@@ -90,6 +141,22 @@
   summary::-webkit-details-marker {
     display: none;
   }
+}
+
+.skip-link {
+  position: fixed;
+  inset-inline-start: 0.75rem;
+  top: 0.75rem;
+  z-index: 50;
+  padding: 0.6rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
 }
 
 @utility tabular {

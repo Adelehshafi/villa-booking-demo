@@ -16,7 +16,9 @@ export type Exchange = {
   ms: number;
   requestHeaders: Record<string, string>;
   requestBody: unknown;
+  responseHeaders: Record<string, string>;
   responseBody: unknown;
+  at: number;
   note?: string;
 };
 
@@ -29,6 +31,8 @@ export class ApiError extends Error {
     message: string,
     readonly fields: FieldErrors = {},
     readonly body: Record<string, unknown> = {},
+    /** Seconds to wait, from the Retry-After header. */
+    readonly retryAfter = 0,
   ) {
     super(message);
     this.name = "ApiError";
@@ -70,7 +74,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
   let sequence = 0;
   let refreshing: Promise<void> | null = null;
 
-  async function send(method: string, path: string, { body, headers = {}, signal }: Options, note?: string): Promise<{ status: number; data: unknown }> {
+  async function send(method: string, path: string, { body, headers = {}, signal }: Options, note?: string): Promise<{ status: number; data: unknown; retryAfter: number }> {
     const requestHeaders: Record<string, string> = { Accept: "application/json", "Accept-Language": getLang(), ...headers };
     if (body !== undefined) requestHeaders["Content-Type"] = "application/json";
 
@@ -78,7 +82,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
     if (token) requestHeaders["X-XSRF-TOKEN"] = token;
 
     const started = performance.now();
-    const log = (status: number | null, responseBody: unknown) =>
+    const log = (status: number | null, responseBody: unknown, responseHeaders: Record<string, string> = {}) =>
       onExchange({
         id: ++sequence,
         method,
@@ -87,7 +91,9 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
         ms: Math.round(performance.now() - started),
         requestHeaders: { ...requestHeaders, ...(token ? { "X-XSRF-TOKEN": `${token.slice(0, 8)}…` } : {}) },
         requestBody: redact(body),
+        responseHeaders,
         responseBody: redact(responseBody),
+        at: Date.now(),
         note,
       });
 
@@ -112,8 +118,9 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
       throw new NetworkError();
     }
 
-    log(response.status, data);
-    return { status: response.status, data };
+    const retryAfter = response.headers.get("Retry-After");
+    log(response.status, data, retryAfter ? { "Retry-After": retryAfter } : {});
+    return { status: response.status, data, retryAfter: Number(retryAfter) || 0 };
   }
 
   /** Several requests can hit 419 together; they share one refresh. */
@@ -146,6 +153,7 @@ export function createApiClient(transport: Transport, onExchange: (exchange: Exc
       typeof body.message === "string" && result.status < 500 ? body.message : T("Something went wrong on the server. Please try again.", "خطایی در سرور رخ داد. لطفاً دوباره تلاش کنید."),
       (body.errors as FieldErrors | undefined) ?? {},
       body,
+      result.retryAfter,
     );
   }
 

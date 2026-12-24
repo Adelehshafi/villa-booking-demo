@@ -3,7 +3,8 @@
 import { Baby, BadgePercent, CalendarDays, Check, ChevronDown, LoaderCircle, Minus, Plus, User, X } from "lucide-react";
 import { useId, useState } from "react";
 import { counted, dateText, latinDigits, money, num, rangeText } from "@/lib/format";
-import { T } from "@/lib/lang";
+import { retell, T } from "@/lib/lang";
+import { marketOf } from "@/lib/market";
 import type { Quote } from "@/lib/types";
 import type { BookingState } from "@/lib/use-booking";
 import { Button, inputClass } from "./ui";
@@ -50,18 +51,27 @@ export function BookingCard({ state }: { state: BookingState }) {
       )}
       {quoteError && (
         <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm text-danger">
-          {quoteError}
+          {retell(quoteError)}
         </p>
       )}
 
       <Button className="mt-4 min-h-12 w-full text-base" onClick={ready ? state.openCheckout : toCalendar} disabled={ready && !quoteIsConfirmed}>
         {ready && !quoteIsConfirmed && !quoteError && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-        {!ready ? T("Select dates", "انتخاب تاریخ") : quoteIsConfirmed ? T("Continue booking", "ادامهٔ رزرو") : quoteError ? T("Price not confirmed", "قیمت تأیید نشد") : T("Confirming price…", "تأیید قیمت با سرور…")}
+        {ready ? actionText(state) : T("Select dates", "انتخاب تاریخ")}
       </Button>
       <p className="mt-2 text-center text-xs text-muted">{T("You won’t be charged yet.", "در این مرحله مبلغی پرداخت نمی‌کنید.")}</p>
     </aside>
   );
 }
+
+export const actionText = ({ quoteIsConfirmed, quoteError, retryIn }: BookingState): string =>
+  retryIn !== null
+    ? T(`Trying again in ${num(retryIn)} s`, `تلاش دوباره تا ${num(retryIn)} ثانیه`)
+    : quoteIsConfirmed
+      ? T("Continue booking", "ادامهٔ رزرو")
+      : quoteError
+        ? T("Price not confirmed", "قیمت تأیید نشد")
+        : T("Confirming price…", "تأیید قیمت…");
 
 function GuestPicker({ state }: { state: BookingState }) {
   const [open, setOpen] = useState(false);
@@ -127,6 +137,7 @@ function StepButton({ label, ...props }: { label: string; disabled: boolean; onC
 
 function VoucherField({ state }: { state: BookingState }) {
   const id = useId();
+  const sample = marketOf(state.simulated).voucher;
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -180,11 +191,11 @@ function VoucherField({ state }: { state: BookingState }) {
         </Button>
       </div>
       <p id={`${id}-note`} role={error ? "alert" : undefined} className={`mt-1 flex items-center gap-1 text-xs ${error ? "text-danger" : "text-muted"}`}>
-        {error ?? (
+        {retell(error) ?? (
           <>
             <BadgePercent className="size-3.5" aria-hidden /> {T("Sample code:", "کد نمونه:")}
-            <button type="button" className="min-h-6 font-bold text-pine underline underline-offset-4" onClick={() => setCode("VILLA1405")}>
-              VILLA1405
+            <button type="button" className="min-h-6 font-bold text-pine underline underline-offset-4" onClick={() => setCode(sample)}>
+              {sample}
             </button>
           </>
         )}
@@ -224,31 +235,6 @@ function Line({ label, value, className = "" }: { label: string; value: string; 
     <div className={`flex items-baseline justify-between gap-3 ${className}`}>
       <dt>{label}</dt>
       <dd className="whitespace-nowrap">{value}</dd>
-    </div>
-  );
-}
-
-export function MobileBar({ state }: { state: BookingState }) {
-  const { quote, range, quoteIsConfirmed } = state;
-  const ready = Boolean(range.checkIn && range.checkOut && quote);
-  return (
-    <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
-      <p className="min-w-0 text-sm leading-6">
-        {ready && quote ? (
-          <>
-            <strong className="block text-base">{money(quote.grand_total)}</strong>
-            <span className="text-xs text-muted">{T(`${counted(quote.nights_count, "night", "شب")}, deposit included`, `${num(quote.nights_count)} شب، با ودیعه`)}</span>
-          </>
-        ) : (
-          <>
-            <strong className="block text-base">{state.property ? money(state.property.base_price) : "…"}</strong>
-            <span className="text-xs text-muted">{T("Starting price per night", "شروع قیمت هر شب")}</span>
-          </>
-        )}
-      </p>
-      <Button className="shrink-0 px-6" disabled={ready && !quoteIsConfirmed} onClick={ready ? state.openCheckout : () => document.getElementById("calendar")?.scrollIntoView({ block: "center" })}>
-        {ready ? (quoteIsConfirmed ? T("Continue booking", "ادامهٔ رزرو") : T("Confirming…", "تأیید قیمت…")) : T("Select dates", "انتخاب تاریخ")}
-      </Button>
     </div>
   );
 }

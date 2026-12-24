@@ -46,25 +46,25 @@ Booking::create($data);`,
     id: "price",
     title: T("Wrong price for a stay", "قیمت اشتباه اقامت"),
     symptom: T("A guest pays for three days on a two-night stay, or the weekend rate lands on the wrong day.", "مهمان برای دو شب، پول سه روز را می‌دهد یا نرخ آخر هفته روی روز اشتباه می‌نشیند."),
-    cause: T("The check-out day is counted as a night, and Carbon’s isWeekend means Saturday and Sunday, which is not the weekend in Iran.", "روز خروج هم شب حساب شده و isWeekend در Carbon یعنی شنبه و یکشنبه."),
+    cause: T("The check-out day is counted as a night, and Carbon’s isWeekend means Saturday and Sunday, while weekend nights are Friday and Saturday.", "روز خروج هم شب حساب شده و isWeekend در Carbon یعنی شنبه و یکشنبه."),
     before: `for ($d = $checkIn; $d <= $checkOut; $d->addDay()) {
     $total += $d->isWeekend() ? $weekend : $base;
 }`,
     after: `// half-open range: the check-out day is not a night
 foreach ($stay->nights() as $night) {
-    $total += in_array(Carbon::parse($night)->dayOfWeek, [3, 4], true)
-        ? $weekend   // Wednesday and Thursday nights
+    $total += in_array(Carbon::parse($night)->dayOfWeek, ${T("[5, 6]", "[3, 4]")}, true)
+        ? $weekend   // ${T("Friday and Saturday nights", "Wednesday and Thursday nights")}
         : $base;
 }`,
-    proof: T("PHP and TypeScript are tested against one shared file of examples, so both sides always agree on the price.", "PHP و TypeScript هر دو با یک فایل نمونهٔ مشترک تست می‌شوند تا قیمت دو طرف همیشه یکی بماند."),
+    proof: T("PHP and TypeScript are tested against one shared file of examples, so both sides always agree on the price. The Laravel project itself is set to the weekend in Iran, Wednesday and Thursday nights.", "PHP و TypeScript هر دو با یک فایل نمونهٔ مشترک تست می‌شوند تا قیمت دو طرف همیشه یکی بماند."),
     link: file("contracts/pricing-cases.json"),
   },
   {
     id: "date",
     title: T("Dates off by one day", "یک روز جابه‌جا شدن تاریخ"),
     symptom: T("A guest chooses Wednesday, but Tuesday is saved.", "مهمان چهارشنبه را انتخاب می‌کند ولی سه‌شنبه ثبت می‌شود."),
-    cause: T("Midnight in Tehran is still the previous day in UTC, so toISOString moves the date back by one day.", "نیمه‌شب تهران هنوز روز قبل در UTC است و toISOString تاریخ را یک روز عقب می‌برد."),
-    before: `const day = new Date(2027, 0, 6); // Wednesday, Tehran
+    cause: T("Midnight in Berlin is still the previous day in UTC, so toISOString moves the date back by one day.", "نیمه‌شب تهران هنوز روز قبل در UTC است و toISOString تاریخ را یک روز عقب می‌برد."),
+    before: `const day = new Date(2027, 0, 6); // Wednesday, ${T("Berlin", "Tehran")}
 day.toISOString().slice(0, 10);  // "2027-01-05"`,
     after: `// a booking date is a calendar day, not a moment
 type IsoDate = string; // "2027-01-06"

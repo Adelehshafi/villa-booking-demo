@@ -3,7 +3,8 @@
 import { Lock, LockOpen, RotateCcw, Save, X } from "lucide-react";
 import { useId, useState } from "react";
 import { dateText, fromLocalAmount, latinDigits, money, num, toLocalAmount } from "@/lib/format";
-import { T } from "@/lib/lang";
+import { retell, T } from "@/lib/lang";
+import { weekendText } from "@/lib/market";
 import type { CalendarNight } from "@/lib/types";
 import type { BookingState } from "@/lib/use-booking";
 import { Button, Field, inputClass, Modal } from "./ui";
@@ -23,7 +24,7 @@ function PriceInput({ id, value, onChange, error }: { id: string; value: number 
       aria-invalid={error}
       aria-describedby={`${id}-note`}
       className={`${inputClass} text-start`}
-      value={value === null ? "" : num(toLocalAmount(value))}
+      value={value === null ? "" : num(Math.round(toLocalAmount(value)))}
       onChange={(event) => onChange(parsePrice(event.target.value))}
     />
   );
@@ -79,7 +80,7 @@ export function HostPanel({ state }: { state: BookingState }) {
       <h2 className="text-lg font-bold">{T("Rates and calendar", "نرخ و تقویم ویلا")}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">{T("Guests see every change to the calendar and prices right away. Booked nights can’t be closed.", "هر تغییر همان لحظه در تقویم و قیمت مهمان دیده می‌شود. شبی که رزرو دارد قابل بستن نیست.")}</p>
       {/* A new key resets the draft when the saved price changes. */}
-      <WeekendForm key={weekendPrice} saved={weekendPrice} onSave={state.updateWeekendPrice} />
+      <WeekendForm simulated={state.simulated} key={weekendPrice} saved={weekendPrice} onSave={state.updateWeekendPrice} />
       <Button variant="outline" className="mt-3 w-full" onClick={state.toggleHostMode}>
         {T("View as a guest", "دیدن نتیجه در حالت مهمان")}
       </Button>
@@ -87,7 +88,7 @@ export function HostPanel({ state }: { state: BookingState }) {
   );
 }
 
-function WeekendForm({ saved, onSave }: { saved: number | null; onSave: (price: number) => Promise<void> }) {
+function WeekendForm({ simulated, saved, onSave }: { simulated: boolean; saved: number | null; onSave: (price: number) => Promise<void> }) {
   const id = useId();
   const [price, setPrice] = useState(saved);
   const [saving, setSaving] = useState(false);
@@ -103,7 +104,7 @@ function WeekendForm({ saved, onSave }: { saved: number | null; onSave: (price: 
         setSaving(false);
       }}
     >
-      <Field id={id} label={T("Wednesday and Thursday night rate (USD)", "نرخ شب‌های چهارشنبه و پنجشنبه (تومان)")} error={error} hint={price ? money(price) : undefined}>
+      <Field id={id} label={T(`Rate for ${weekendText(simulated)} (USD)`, `نرخ ${weekendText(simulated)} (تومان)`)} error={error} hint={price ? money(price) : undefined}>
         <PriceInput id={id} value={price} onChange={setPrice} error={Boolean(error)} />
       </Field>
       <Button type="submit" className="mt-3 w-full" disabled={Boolean(error) || price === saved || saving}>
@@ -158,7 +159,7 @@ function LoginForm({ state }: { state: BookingState }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {retell(error)}
         </p>
       )}
       <Button type="submit" disabled={busy}>

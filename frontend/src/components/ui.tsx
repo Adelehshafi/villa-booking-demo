@@ -5,7 +5,7 @@ import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "re
 import { T } from "@/lib/lang";
 
 const VARIANTS = {
-  primary: "bg-pine text-white hover:bg-pine-deep",
+  primary: "bg-pine text-on-pine hover:bg-pine-deep",
   outline: "border border-line bg-surface text-ink hover:border-pine hover:text-pine",
   ghost: "text-pine hover:bg-pine-soft",
 } as const;

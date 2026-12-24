@@ -33,14 +33,16 @@ export const persianColumn = (iso: IsoDate): number => (weekday(iso) + 1) % 7;
 export const nightsOf = (checkIn: IsoDate, checkOut: IsoDate): IsoDate[] =>
   Array.from({ length: Math.max(0, diffDays(checkIn, checkOut)) }, (_, i) => addDays(checkIn, i));
 
-/** Today in Iran, wherever the visitor's device or the server happens to be. */
-export const todayInTehran = (now: Date = new Date()): IsoDate =>
+/** Today where the villa is, wherever the visitor's device or the server happens to be. */
+export const todayIn = (timeZone: string, now: Date = new Date()): IsoDate =>
   new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Tehran",
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+
+export const todayInTehran = (now?: Date): IsoDate => todayIn("Asia/Tehran", now);
 
 // --- Jalali conversion -------------------------------------------------------
 // Years in which the 33-year leap cycle is broken (Borkowski's algorithm).

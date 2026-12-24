@@ -35,6 +35,7 @@ try {
   const base64 = (path) => readFileSync(join(root, path)).toString("base64");
   const icon = Buffer.from(readFileSync(join(root, "src/app/icon.svg"))).toString("base64");
 
+  const summary = "Portfolio demo of a booking app with a live calendar, prices, and failure tests. The three-bedroom pool villa in Carmel cannot be rented.";
   const html = `<!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -42,20 +43,23 @@ try {
 <script>${headScript}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${meta.title}</title>
-<meta name="description" content="Portfolio demo of a booking app. This villa cannot be rented. ${meta.description}">
+<meta name="description" content="${summary}">
+<!-- This demo is meant to be found. To hide it from search engines, change the next line to content="noindex, nofollow". -->
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#1b5a4e">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="${meta.title}">
-<meta property="og:description" content="Portfolio demo of a booking app. This villa cannot be rented. ${meta.description}">
+<meta property="og:description" content="${summary}">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${url}og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml;base64,${icon}">
-<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebPage", name: "Villa Booking Demo", description: "Portfolio demo of a booking app. This villa cannot be rented.", url })}</script>
-<style>@font-face{font-family:Vazirmatn;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${base64("src/fonts/Vazirmatn.woff2")}) format("woff2")}</style>
+<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebPage", name: "Villa Booking Demo", description: "Portfolio demo of a booking app. This villa cannot be rented.", url, inLanguage: ["en", "fa"], about: { "@type": "SoftwareApplication", name: "Villa Booking Demo", applicationCategory: "TravelApplication", operatingSystem: "Web browser" } })}</script>
+<style>@font-face{font-family:Vazirmatn;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${base64("src/fonts/Vazirmatn.woff2")}) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-display:swap;src:url(data:font/woff2;base64,${base64("src/fonts/PlusJakartaSans.woff2")}) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;font-display:swap;src:url(data:font/woff2;base64,${base64("src/fonts/JetBrainsMono.woff2")}) format("woff2")}</style>
 <style>${readFileSync(css, "utf8")}</style>
 </head>
 <body>

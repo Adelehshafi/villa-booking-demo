@@ -7,6 +7,8 @@ import { addDays, fromJalali, jalaliMonthLength, nightsOf, todayInTehran, toJala
 import { counted, dateText, fullDate, isPhone, money, monthTitle, normalizePhone, rangeText } from "../src/lib/format";
 import { setLang } from "../src/lib/lang";
 import { calendarDate, daysOfMonth, weekColumn } from "../src/lib/local-calendar";
+import { CALIFORNIA, IRAN } from "../src/lib/market";
+import { wire } from "../src/lib/wire";
 import { calculateQuote, isWeekendNight } from "../src/lib/pricing";
 import { checkRange, EMPTY_RANGE, nearestAlternative, selectDay, type Calendar } from "../src/lib/stay";
 import type { CalendarNight } from "../src/lib/types";
@@ -188,4 +190,50 @@ test("the log hides phone numbers", async () => {
   const { api, log } = setup();
   await api.reserve(guest, "e".repeat(32));
   assert.ok(!JSON.stringify(log).includes("۰۹۱۲۰۰۰۰۰۰۰"));
+});
+
+test("a request limit says how long to wait", async () => {
+  const { api, simulator, log } = setup();
+  simulator.scenarios.limitRequests();
+  await assert.rejects(api.calculatePrice(stay), (error) => error instanceof ApiError && error.status === 429 && error.retryAfter === 8);
+  assert.deepEqual(log[log.length - 1].responseHeaders, { "Retry-After": "8" });
+});
+
+test("a bot is blocked after five tries and holds no dates", async () => {
+  const { api, simulator, log } = setup();
+  simulator.scenarios.setAttack(true);
+  for (let tries = 0; tries < 9; tries++) await assert.rejects(api.reserve({ ...guest, guest_phone: "000" }, "x".repeat(32)));
+  assert.deepEqual(log.filter((entry) => entry.path.endsWith("/reserve")).map((entry) => entry.status), [422, 422, 422, 422, 422, 403, 403, 403, 403]);
+  simulator.scenarios.setAttack(false);
+  assert.equal((await api.reserve(guest, "y".repeat(32))).status, "held");
+});
+
+test("the simulated villa in California has its own weekend, holidays, and code", async () => {
+  let market = CALIFORNIA;
+  const simulator = createSimulator({ latency: 0, now: () => NOW, market: () => market });
+  const api = createApiClient(simulator.transport);
+  const kinds = async () => (await api.availability("VB-804", "2027-01-06", "2027-01-10")).map((night) => night.kind);
+  assert.deepEqual(await kinds(), ["base", "base", "weekend", "weekend", "base"]);
+  const [eve, , , , sunday] = [...(await api.availability("VB-804", "2026-12-31", "2026-12-31")), 0, 0, 0, ...(await api.availability("VB-804", "2027-02-14", "2027-02-14"))] as CalendarNight[];
+  assert.deepEqual([eve.label, sunday.label], ["New Year", "Presidents’ Day weekend"]);
+  assert.equal((await api.calculatePrice({ ...stay, voucher: "stay10" })).voucher, "STAY10");
+  // The same code still counts after a change of language.
+  market = IRAN;
+  assert.deepEqual(await kinds(), ["weekend", "weekend", "base", "base", "base"]);
+  assert.equal((await api.calculatePrice({ ...stay, voucher: "STAY10" })).discount, 960_000);
+});
+
+test("the English trace shows dollars and no Persian", async () => {
+  const { api, log } = setup();
+  try {
+    setLang("fa");
+    await assert.rejects(api.calculatePrice({ ...stay, check_out: "2027-01-08" }));
+  } finally {
+    setLang("en");
+  }
+  await assert.rejects(api.calculatePrice({ ...stay, check_out: "2027-01-08" }));
+  await api.calculatePrice(stay);
+  const shown = JSON.stringify(log.map(wire));
+  assert.doesNotMatch(shown, /[\u0600-\u06ff]/);
+  assert.match(shown, /"grand_total":528/);
 });

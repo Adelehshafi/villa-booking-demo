@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, createApiClient, NetworkError, type Exchange, type FieldErrors, type Transport } from "./api/client";
 import type { Simulator } from "./api/simulator";
-import { addDays, diffDays, todayInTehran, type IsoDate } from "./dates";
+import { LangContext } from "@/components/language-root";
+import { useSecondsLeft } from "./use-seconds-left";
+import { addDays, diffDays, todayIn, type IsoDate } from "./dates";
 import { dateText, isPhone, money, normalizePhone, rangeText } from "./format";
 import { T } from "./lang";
+import { marketOf, weekendText } from "./market";
 import { calculateQuote } from "./pricing";
 import { checkRange, EMPTY_RANGE, nearestAlternative, selectDay, type Calendar, type Range, type RangeProblem } from "./stay";
 import type { Booking, CalendarNight, Property, Quote, ReserveInput } from "./types";
@@ -24,7 +27,7 @@ export type Toast = {
   text?: string;
   action?: { label: string; run: () => void };
 };
-export type ScenarioName = "race" | "validation" | "csrf" | "session" | "price" | "lost";
+export type ScenarioName = "race" | "validation" | "csrf" | "session" | "price" | "lost" | "limit" | "bot";
 type Loaded = { today: IsoDate; property: Property; calendar: Calendar };
 export type ReserveResult = { ok: true } | { ok: false; fields: FieldErrors };
 
@@ -42,6 +45,8 @@ const toCalendar = (days: CalendarNight[]): Calendar => new Map(days.map((day) =
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : T("Unknown error", "خطای ناشناخته"));
 
 export function useBooking(transport: Transport, simulator: Simulator | null) {
+  const lang = useContext(LangContext);
+  const simulated = simulator !== null;
   const [log, setLog] = useState<Exchange[]>([]);
   const [api] = useState(() => createApiClient(transport, (exchange) => setLog((items) => [exchange, ...items].slice(0, LOG_LIMIT))));
 
@@ -83,7 +88,8 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
     setCalendar(next);
     setRevision((value) => value + 1);
     setRange((current) =>
-      (current.checkIn && current.checkOut && checkRange(next, current.checkIn, current.checkOut)) ||
+      // Too short is not a reason to lose the dates; the price request explains the minimum.
+      (current.checkIn && current.checkOut && checkRange(next, current.checkIn, current.checkOut) === "occupied") ||
       (current.checkIn && !current.checkOut && next.get(current.checkIn)?.status !== "available")
         ? EMPTY_RANGE
         : current,
@@ -91,13 +97,13 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
   }, []);
 
   const fetchVilla = useCallback(async (): Promise<Loaded> => {
-    const now = todayInTehran();
+    const now = todayIn(marketOf(simulated).timeZone);
     const [villa, days] = await Promise.all([
       api.property(PROPERTY_CODE),
       api.availability(PROPERTY_CODE, now, addDays(now, ADVANCE_DAYS)),
     ]);
     return { today: now, property: villa, calendar: toCalendar(days) };
-  }, [api]);
+  }, [api, simulated]);
 
   const applyVilla = useCallback(
     (loaded: Loaded): Loaded => {
@@ -120,11 +126,20 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
     return () => {
       active = false;
     };
-  }, [fetchVilla, applyVilla]);
+    // Another language is another market, with its own weekend and holidays.
+  }, [fetchVilla, applyVilla, lang]);
 
   // --- Price: instant estimate, then the server's answer -----------------------
 
   const totalGuests = guests.adults + guests.children;
+  /** When the server asks for a pause, the price request repeats by itself after it. */
+  const [retryAt, setRetryAt] = useState<string | null>(null);
+  const retry = useCallback(() => {
+    setRetryAt(null);
+    setRevision((value) => value + 1);
+  }, []);
+  const retryIn = useSecondsLeft(retryAt, retry);
+
   const quoteKey = range.checkIn && range.checkOut ? [range.checkIn, range.checkOut, guests.adults, guests.children, voucher, revision].join("|") : null;
 
   const estimate = useMemo(() => {
@@ -134,7 +149,7 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
 
   useEffect(() => {
     const { checkIn, checkOut } = range;
-    if (!quoteKey || !checkIn || !checkOut) return;
+    if (!quoteKey || !checkIn || !checkOut || retryAt) return;
 
     // Aborting on cleanup means a slow old answer can never overwrite a newer one.
     const controller = new AbortController();
@@ -146,7 +161,11 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
           setQuoteError(null);
         })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted) setQuoteError({ key: quoteKey, message: messageOf(error) });
+          if (controller.signal.aborted) return;
+          if (error instanceof ApiError && error.status === 429) {
+            setRetryAt(new Date(Date.now() + error.retryAfter * 1000).toISOString());
+            showToast({ tone: "warning", title: T("Too many price checks", "درخواست قیمت بیش از حد"), text: T("The server asked for a short pause. The page waits and then tries again by itself.", "سرور کمی فرصت خواست. صفحه صبر می‌کند و خودش دوباره می‌پرسد.") });
+          } else setQuoteError({ key: quoteKey, message: messageOf(error) });
         });
     }, QUOTE_DELAY_MS);
 
@@ -154,7 +173,7 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, quoteKey, range, guests, voucher]);
+  }, [api, quoteKey, range, guests, voucher, retryAt, showToast]);
 
   const quoteIsConfirmed = quoteKey !== null && confirmedQuote?.key === quoteKey;
   const quote = quoteIsConfirmed ? confirmedQuote.quote : estimate;
@@ -377,12 +396,12 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
       try {
         await asHost(() => api.updateWeekendPrice(PROPERTY_CODE, price));
         await load();
-        showToast({ tone: "success", title: T("Weekend rate updated", "نرخ آخر هفته تغییر کرد"), text: T(`Wednesday and Thursday nights: ${money(price)}`, `شب‌های چهارشنبه و پنجشنبه: ${money(price)}`) });
+        showToast({ tone: "success", title: T("Weekend rate updated", "نرخ آخر هفته تغییر کرد"), text: `${weekendText(simulated)}: ${money(price)}` });
       } catch (error) {
         showToast({ tone: "error", title: T("Rate not saved", "نرخ ذخیره نشد"), text: error instanceof ApiError ? (error.fields.weekend_price?.[0] ?? error.message) : messageOf(error) });
       }
     },
-    [api, asHost, load, showToast],
+    [api, asHost, load, showToast, simulated],
   );
 
   // --- Failure scenarios (simulator only) ----------------------------------------
@@ -423,6 +442,25 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
             if ((await reserve(request)).ok)
               showToast({ tone: "success", title: T("The first response was lost, but only one booking was made", "پاسخ اول گم شد، ولی فقط یک رزرو ثبت شد"), text: T("The request was repeated with the same Idempotency-Key, and the server returned the same booking.", "درخواست با همان Idempotency-Key تکرار شد و سرور همان رزرو را برگرداند.") });
             break;
+          case "limit":
+            simulator.scenarios.limitRequests();
+            setRevision((value) => value + 1);
+            break;
+          case "bot": {
+            simulator.scenarios.setAttack(true);
+            const seen: number[] = [];
+            for (let tries = 0; tries < 9; tries++) {
+              const fake = { property_code: PROPERTY_CODE, ...request, guest_name: "bot", guest_phone: "000" };
+              await api.reserve(fake, crypto.randomUUID()).catch((error: unknown) => seen.push(error instanceof ApiError ? error.status : 0));
+            }
+            simulator.scenarios.setAttack(false);
+            const [refused, blocked] = [422, 403].map((status) => seen.filter((one) => one === status).length);
+            showToast({
+              tone: "success", title: T("The bot was blocked", "ربات مسدود شد"),
+              text: T(`${refused} fake bookings were refused (422), and ${blocked} more never reached the booking code (403). Your dates are still free. In a real project, this guard is a web server rule.`, `${refused} رزرو جعلی رد شد (422) و ${blocked} تای بعدی اصلاً به کد رزرو نرسید (403). تاریخ شما هنوز خالی است. در پروژهٔ واقعی این نگهبان قانون وب‌سرور است.`),
+            });
+            break;
+          }
           case "validation":
             await api.calculatePrice({ property_code: PROPERTY_CODE, ...stay, check_in: checkOut, check_out: checkIn });
             break;
@@ -456,14 +494,14 @@ export function useBooking(transport: Transport, simulator: Simulator | null) {
     range, pickDay, clearRange, notice, flashed,
     guests, setGuests, voucher, applyVoucher, removeVoucher: () => setVoucher(null),
     form, setForm,
-    quote, quoteIsConfirmed, quoteError: quoteError?.key === quoteKey ? quoteError.message : null,
+    quote, quoteIsConfirmed, retryIn: retryAt ? (retryIn ?? 0) : null, quoteError: quoteError?.key === quoteKey ? quoteError.message : null,
     booking, checkoutOpen, openCheckout: () => {
       setBooking(null);
       setCheckoutOpen(true);
     },
     resumeCheckout: () => setCheckoutOpen(true), closeCheckout, submitCheckout, pay, expireBooking,
     hostMode, toggleHostMode, updateNight, updateWeekendPrice, loginOpen, login, cancelLogin,
-    toasts, dismissToast, showToast,
+    simulated, toasts, dismissToast, showToast,
     hasSimulator: simulator !== null, runScenario, runningScenario,
   };
 }

@@ -4,8 +4,9 @@ import { ChevronLeft, ChevronRight, Eraser } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { addDays, shiftMonth, type IsoDate } from "@/lib/dates";
 import { compactPrice, dateText, dayNumber, money, monthTitle, rangeText, weekHeader } from "@/lib/format";
-import { getLang, T } from "@/lib/lang";
+import { getLang, retell, T } from "@/lib/lang";
 import { calendarDate, daysOfMonth, weekColumn, type CalendarMonth } from "@/lib/local-calendar";
+import { weekendText } from "@/lib/market";
 import { isPeak } from "@/lib/pricing";
 import { lastCheckOut, type Calendar as CalendarData, type Range } from "@/lib/stay";
 import type { CalendarNight } from "@/lib/types";
@@ -44,7 +45,7 @@ export function BookingCalendar({ state }: { state: BookingState }) {
       </div>
 
       {calendar && today ? (
-        <Months state={state} calendar={calendar} today={today} />
+        <Months key={getLang()} state={state} calendar={calendar} today={today} />
       ) : state.loadError ? (
         <div role="alert" className="mt-6 rounded-xl bg-danger-soft p-5 text-center text-sm">
           {T("The calendar could not be loaded.", "تقویم بارگذاری نشد.")}{" "}
@@ -57,16 +58,16 @@ export function BookingCalendar({ state }: { state: BookingState }) {
       )}
 
       <p role="alert" className={notice ? "mt-4 rounded-xl bg-copper-soft px-4 py-3 text-sm text-copper" : "sr-only"}>
-        {notice}
+        {retell(notice)}
       </p>
 
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-4 text-xs text-muted">
         <li>{T("Nightly prices in US dollars", "قیمت هر شب به میلیون تومان")}</li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3 rounded bg-copper-soft ring-1 ring-copper/40" aria-hidden /> {T("Weekend in Iran (Wednesday and Thursday nights) or holiday: 2-night minimum", "آخر هفته (چهارشنبه و پنجشنبه) یا تعطیل؛ حداقل ۲ شب")}
+          <span className="size-3 rounded bg-copper-soft ring-1 ring-copper/40" aria-hidden /> {T(`Weekend (${weekendText(state.simulated)}) or holiday: 2-night minimum`, "آخر هفته (چهارشنبه و پنجشنبه) یا تعطیل؛ حداقل ۲ شب")}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="text-muted/70 line-through">{T("12", "۱۲")}</span> {T("Unavailable", "پر شده")}
+          <span className="text-muted line-through">{T("12", "۱۲")}</span> {T("Unavailable", "پر شده")}
         </li>
       </ul>
     </section>
@@ -90,7 +91,10 @@ function CalendarSkeleton() {
 function Months({ state, calendar, today }: { state: BookingState; calendar: CalendarData; today: IsoDate }) {
   const { range, hostMode, flashed } = state;
   const first = useMemo(() => calendarDate(today), [today]);
-  const [month, setMonth] = useState<CalendarMonth>({ year: first.year, month: first.month });
+  const [month, setMonth] = useState<CalendarMonth>(() => {
+    const { year, month } = range.checkIn ? calendarDate(range.checkIn) : first;
+    return { year, month };
+  });
   const [hovered, setHovered] = useState<IsoDate | null>(null);
   const [editing, setEditing] = useState<IsoDate | null>(null);
   const [focusDay, setFocusDay] = useState<IsoDate | null>(null);
@@ -226,7 +230,7 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
 
   if (!night) {
     return (
-      <span style={style} className="grid h-13 place-items-center text-sm text-muted/50">
+      <span style={style} className="grid h-13 place-items-center text-sm text-muted">
         {dayNumber(date)}
       </span>
     );
@@ -252,7 +256,7 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
   const band = between ? "bg-pine-soft" : end && isStart ? "from-transparent ltr:bg-linear-to-r rtl:bg-linear-to-l from-50% to-pine-soft to-50%" : end && isEnd ? "from-transparent ltr:bg-linear-to-l rtl:bg-linear-to-r from-50% to-pine-soft to-50%" : "";
 
   const face = solid
-    ? "bg-pine text-white"
+    ? "bg-pine text-on-pine"
     : isEnd
       ? "bg-pine-soft ring-2 ring-pine ring-inset"
       : between
@@ -262,7 +266,7 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
             ? "bg-night text-white"
             : "bg-line text-muted"
           : muted
-            ? "text-muted/70"
+            ? "text-muted"
             : peak
               ? "bg-copper-soft hover:ring-2 hover:ring-copper/50 hover:ring-inset"
               : "hover:bg-pine-soft";
@@ -282,7 +286,7 @@ function Day({ date, column, night, range, previewEnd, limit, hostMode, flashed,
         className={`flex h-13 w-full flex-col items-center justify-center rounded-xl leading-tight transition-colors duration-100 ${face} ${flashed ? "animate-flash" : ""}`}
       >
         <span className={`text-sm font-semibold ${muted ? "font-normal line-through" : ""}`}>{dayNumber(date)}</span>
-        <span className={`mt-0.5 text-[0.6875rem] ${solid || (hostMode && night.status === "blocked") ? "text-white/90" : peak && !muted ? "font-semibold text-copper" : "text-muted"}`}>
+        <span className={`mt-0.5 text-[0.6875rem] ${solid ? "text-on-pine" : hostMode && night.status === "blocked" ? "text-white/90" : peak && !muted ? "font-semibold text-copper" : "text-muted"}`}>
           {taken && (hostMode || !isEnd) ? (hostMode ? (night.status === "blocked" ? T("Closed", "بسته") : T("Booked", "رزرو")) : checkOutOnly ? T("Out", "خروج") : T("Taken", "پر")) : compactPrice(night.price)}
         </span>
       </button>

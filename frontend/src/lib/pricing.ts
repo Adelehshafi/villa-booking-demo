@@ -6,11 +6,11 @@ import type { NightKind, PropertyRates, Quote, Voucher } from "./types";
  * server calculates the real one. Both sides run contracts/pricing-cases.json.
  */
 
-/** Nights of Wednesday and Thursday. `getDay() === 0 || 6` would be the wrong weekend. */
-const WEEKEND_NIGHTS = [3, 4];
+/** Nights of Wednesday and Thursday, as on the server. `getDay() === 0 || 6` would be the wrong weekend. */
+const WEEKEND_NIGHTS: readonly number[] = [3, 4];
 const UPFRONT_PERCENT = 50;
 
-export const isWeekendNight = (date: IsoDate): boolean => WEEKEND_NIGHTS.includes(weekday(date));
+export const isWeekendNight = (date: IsoDate, weekendNights = WEEKEND_NIGHTS): boolean => weekendNights.includes(weekday(date));
 export const isPeak = (kind: NightKind): boolean => kind === "weekend" || kind === "holiday";
 
 export type NightRate = { price: number; kind: NightKind };

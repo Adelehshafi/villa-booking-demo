@@ -1,6 +1,7 @@
-import { addDays, diffDays, nightsOf, todayInTehran, type IsoDate } from "../dates";
+import { addDays, diffDays, nightsOf, todayIn, type IsoDate } from "../dates";
 import { isPhone, latinDigits, normalizePhone, phoneError } from "../format";
 import { T } from "../lang";
+import { IRAN, type Market } from "../market";
 import { calculateQuote, isWeekendNight } from "../pricing";
 import { SAMPLE_PROPERTY } from "../sample-property";
 import { MAX_NIGHTS, PEAK_MIN_NIGHTS } from "../stay";
@@ -19,22 +20,22 @@ const LATENCY_MS = 180;
 const MAX_ADVANCE_DAYS = 180;
 const HOLD_MINUTES = 15;
 
-const VOUCHER: Voucher & { valid_until: IsoDate } = {
-  code: "VILLA1405",
-  percent: 10,
-  max_discount: 2_000_000,
-  valid_until: "2027-03-20",
-};
+/** One discount with a code for each language, so that a code survives a change of language. */
+const VOUCHER = { codes: ["VILLA1405", "STAY10"], percent: 10, max_discount: 2_000_000 };
+
+const LIMIT_SECONDS = 8;
+const TRIES_PER_ADDRESS = 5;
 
 type StoredBooking = Booking & { phone: string; fingerprint: string };
 type Occupied = { by: "guest" | "host"; booking?: string };
-type Rate = { price: number; kind: NightKind; holiday: "revolution" | "nowruz" | null };
+type Rate = { price: number; kind: NightKind; label: (() => string) | null };
 type Body = Record<string, unknown>;
 
 class HttpFailure extends Error {
   constructor(
     readonly status: number,
     readonly body: Body,
+    readonly headers: Record<string, string> = {},
   ) {
     super(String(status));
   }
@@ -49,10 +50,12 @@ const invalid = (errors: Record<string, string>): HttpFailure =>
 const isDate = (value: unknown): value is IsoDate =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
 
-export function createSimulator(options: { latency?: number; now?: () => Date } = {}) {
+export function createSimulator(options: { latency?: number; now?: () => Date; market?: () => Market } = {}) {
   const now = options.now ?? (() => new Date());
   const latency = options.latency ?? LATENCY_MS;
-  const today = () => todayInTehran(now());
+  /** Read with every request, because the page can change its language at any time. */
+  const market = options.market ?? (() => IRAN);
+  const today = () => todayIn(market().timeZone, now());
 
   const property = { ...SAMPLE_PROPERTY };
   const rates = new Map<IsoDate, Rate>();
@@ -65,6 +68,9 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
   let browserToken: string | null = null;
   let hostSession = false;
   let loseNextReply = false;
+  let limitedUntil = 0;
+  /** Order attempts of a script, or null when nobody is attacking. */
+  let attack: number | null = null;
   let requests = 0;
 
   /**
@@ -76,23 +82,21 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
   function seed(): void {
     if (seeded) return;
     seeded = true;
-    rates.set("2027-02-11", { price: 8_900_000, kind: "holiday", holiday: "revolution" });
-    for (let day = 20; day <= 31; day++) rates.set(`2027-03-${day}`, { price: 9_800_000, kind: "holiday", holiday: "nowruz" });
     for (const offset of [3, 4, 5, 13, 14, 22, 23, 24, 36, 37, 48, 49, 50]) occupied.set(addDays(today(), offset), { by: "guest" });
   }
 
-  const rateOf = (night: IsoDate): Rate =>
-    rates.get(night) ??
-    (isWeekendNight(night)
-      ? { price: property.weekend_price, kind: "weekend", holiday: null }
-      : { price: property.base_price, kind: "base", holiday: null });
-
-  const holidayName = { revolution: () => T("Islamic Revolution Day", "پیروزی انقلاب"), nowruz: () => T("Nowruz (Persian New Year)", "نوروز") };
+  function rateOf(night: IsoDate): Rate {
+    const changed = rates.get(night);
+    if (changed) return changed;
+    const holiday = market().holiday(night);
+    if (holiday) return { ...holiday, kind: "holiday" };
+    return isWeekendNight(night, market().weekendNights) ? { price: property.weekend_price, kind: "weekend", label: null } : { price: property.base_price, kind: "base", label: null };
+  }
 
   const describe = (date: IsoDate): CalendarNight => {
     const taken = occupied.get(date);
-    const { price, kind, holiday } = rateOf(date);
-    return { date, price, kind, label: holiday && holidayName[holiday](), status: !taken ? "available" : taken.by === "host" ? "blocked" : "booked" };
+    const { price, kind, label } = rateOf(date);
+    return { date, price, kind, label: label && label(), status: !taken ? "available" : taken.by === "host" ? "blocked" : "booked" };
   };
 
   function releaseExpiredHolds(): void {
@@ -103,8 +107,10 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     }
   }
 
-  const findVoucher = (value: unknown): Voucher | null =>
-    typeof value === "string" && latinDigits(value).trim().toUpperCase() === VOUCHER.code && today() <= VOUCHER.valid_until ? VOUCHER : null;
+  function findVoucher(value: unknown): Voucher | null {
+    const code = typeof value === "string" ? latinDigits(value).trim().toUpperCase() : "";
+    return VOUCHER.codes.includes(code) ? { code, percent: VOUCHER.percent, max_discount: VOUCHER.max_discount } : null;
+  }
 
   function validateStay(body: Body) {
     const { check_in: checkIn, check_out: checkOut, voucher } = body;
@@ -221,9 +227,9 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     if (body.price === null) {
       if (rates.get(night)?.kind === "custom") rates.delete(night);
     } else if (body.price !== undefined) {
-      if (!validPrice(body.price)) throw invalid({ price: T("The price must be between 100,000 and 1,000,000,000 toman.", "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد.") });
-      const existing = rates.get(night);
-      rates.set(night, { price: body.price, kind: existing?.kind ?? "custom", holiday: existing?.holiday ?? null });
+      if (!validPrice(body.price)) throw invalid({ price: T("The price must be between $4 and $40,000.", "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد.") });
+      const { kind, label } = rateOf(night);
+      rates.set(night, { price: body.price, kind: kind === "holiday" ? kind : "custom", label });
     }
     return [200, { data: describe(night) }];
   }
@@ -240,7 +246,7 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
       throw new HttpFailure(419, { code: "CSRF_TOKEN_EXPIRED", message: T("The security token has expired.", "توکن امنیتی منقضی شده است.") });
 
     const rest = path.replace("/api/v1/", "");
-    if (method === "GET" && rest === `properties/${property.code}`) return [200, { data: { ...property } }];
+    if (method === "GET" && rest === `properties/${property.code}`) return [200, { data: { ...property, ...market().place } }];
     if (method === "GET" && rest === `properties/${property.code}/availability`) {
       const from = url.searchParams.get("from");
       const to = url.searchParams.get("to");
@@ -248,6 +254,11 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
       releaseExpiredHolds();
       return [200, { data: Array.from({ length: diffDays(from, to) + 1 }, (_, i) => describe(addDays(from, i))) }];
     }
+    if (method === "POST" && rest === "bookings/calculate-price" && limitedUntil > now().getTime())
+      throw new HttpFailure(429, { message: "Too Many Attempts." }, { "Retry-After": String(Math.ceil((limitedUntil - now().getTime()) / 1000)) });
+    // This guard stands in for a rule of the web server. It is not part of the Laravel code.
+    if (attack !== null && rest === "bookings/reserve" && ++attack > TRIES_PER_ADDRESS)
+      throw new HttpFailure(403, { code: "BOT_BLOCKED", message: T("Too many booking attempts from this address.", "از این نشانی بیش از حد درخواست رزرو فرستاده شده است.") });
     if (method === "POST" && rest === "bookings/calculate-price") return [200, { data: quoteFor(validateStay(body)) }];
     if (method === "POST" && rest === "bookings/reserve") return reserve(body, headers.get("Idempotency-Key"));
 
@@ -261,9 +272,9 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
     if (rest.startsWith("host/")) {
       if (!hostSession) throw new HttpFailure(401, { message: "Unauthenticated." });
       if (method === "PATCH" && rest === `host/properties/${property.code}/rates`) {
-        if (!validPrice(body.weekend_price)) throw invalid({ weekend_price: T("The price must be between 100,000 and 1,000,000,000 toman.", "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد.") });
+        if (!validPrice(body.weekend_price)) throw invalid({ weekend_price: T("The price must be between $4 and $40,000.", "قیمت باید بین ۱۰۰ هزار تا ۱ میلیارد تومان باشد.") });
         property.weekend_price = body.weekend_price;
-        return [200, { data: { ...property } }];
+        return [200, { data: { ...property, ...market().place } }];
       }
       const night = rest.match(/\/nights\/([^/]+)$/);
       if (method === "PATCH" && night) return updateNight(night[1], body);
@@ -295,11 +306,12 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
       const url = new URL(path, "https://simulator.invalid");
       let status: number;
       let body: Body | null;
+      let headers: Record<string, string> = {};
       try {
         [status, body] = route(init.method ?? "GET", url, new Headers(init.headers), init.body ? JSON.parse(String(init.body)) : {});
       } catch (error) {
         if (!(error instanceof HttpFailure)) throw error;
-        ({ status, body } = error);
+        ({ status, body, headers } = error);
       }
 
       // The work is done, but the answer never reaches the browser.
@@ -307,7 +319,7 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
         loseNextReply = false;
         throw new TypeError("Failed to fetch");
       }
-      return new Response(body === null ? null : JSON.stringify(body), { status });
+      return new Response(body === null ? null : JSON.stringify(body), { status, headers });
     },
   };
 
@@ -323,6 +335,8 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
         rates.set(night, { ...current, kind: current.kind === "base" ? "custom" : current.kind, price: current.price + 500_000 });
       },
       expireCsrfToken: () => {
+        // Even before the first request, the browser then holds a token the server no longer accepts.
+        browserToken ??= "expired";
         serverToken = "rotated";
       },
       expireHostSession: () => {
@@ -330,6 +344,12 @@ export function createSimulator(options: { latency?: number; now?: () => Date } 
       },
       loseNextReply: () => {
         loseNextReply = true;
+      },
+      limitRequests: () => {
+        limitedUntil = now().getTime() + LIMIT_SECONDS * 1000;
+      },
+      setAttack: (active: boolean) => {
+        attack = active ? 0 : null;
       },
     },
   };

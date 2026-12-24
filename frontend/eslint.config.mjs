@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Shared by the portfolio demos and written in plain JavaScript.
+    "src/lib/demo-kit.js",
   ]),
 ]);
 

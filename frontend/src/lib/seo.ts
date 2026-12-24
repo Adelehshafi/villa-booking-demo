@@ -7,19 +7,19 @@ export function pageMeta() {
   return { title: `${content().title} | ${T("Vacation Rental Demo", "نمونهٔ اجارهٔ روزانه")}`, description: content().summary };
 }
 
-/** No rating here on purpose: the one on the page is sample text, and Google treats made-up ratings as spam. */
+/** No rating here or on the page: a demo has no guests who could have given one. */
 export function structuredData(villa: Property, url: string) {
   return {
     "@context": "https://schema.org",
     "@type": "VacationRental",
     identifier: villa.code,
-    name: villa.title,
+    name: content().title,
     description: content().summary,
     url,
     image: [`${url}og.jpg`],
     checkinTime: "14:00",
     checkoutTime: "12:00",
-    address: { "@type": "PostalAddress", addressCountry: "IR", addressRegion: "Gilan", addressLocality: villa.city },
+    address: { "@type": "PostalAddress", addressCountry: "US", addressRegion: "CA", addressLocality: "Carmel" },
     containsPlace: {
       "@type": "Accommodation",
       additionalType: "EntirePlace",

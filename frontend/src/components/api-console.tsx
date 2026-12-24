@@ -1,64 +1,86 @@
 "use client";
 
-import { Bug, ChevronDown, ExternalLink, LoaderCircle, Terminal, Trash2, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Bug, ChevronDown, ExternalLink, LoaderCircle, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Exchange } from "@/lib/api/client";
 import { bugs, legacyNightsTotal } from "@/lib/bugs";
+import type { Mounted, TraceEntry } from "@/lib/demo-kit.js";
 import { counted, money } from "@/lib/format";
+import { getKit, inspectorTabs, scenarios, type InspectorTab } from "@/lib/kit";
 import { T } from "@/lib/lang";
-import type { BookingState, ScenarioName } from "@/lib/use-booking";
+import type { BookingState } from "@/lib/use-booking";
+import { wire } from "@/lib/wire";
 
-const scenarios = (): { name: ScenarioName; status: string; title: string; text: string }[] => [
-  { name: "race", status: "409", title: T("Simultaneous booking conflict", "تداخل رزرو هم‌زمان"), text: T("Another guest books the same dates just before you.", "مهمان دیگری درست قبل از شما همین تاریخ را می‌گیرد.") },
-  { name: "validation", status: "422", title: T("Invalid dates", "تاریخ نامعتبر"), text: T("The check-out date is sent before the check-in date.", "تاریخ خروج قبل از تاریخ ورود فرستاده می‌شود.") },
-  { name: "csrf", status: "419", title: T("Expired token", "انقضای توکن"), text: T("The token expires midway and has to be refreshed silently.", "توکن وسط کار منقضی می‌شود و باید بی‌صدا تازه شود.") },
-  { name: "session", status: "401", title: T("Host session ended", "پایان نشست میزبان"), text: T("The host must sign in again without losing the request.", "ورود دوباره لازم است، بدون از دست رفتن درخواست.") },
-  { name: "price", status: "409", title: T("Price change during booking", "تغییر قیمت هنگام رزرو"), text: T("The host changes the price while you still see the old total.", "میزبان قیمت را عوض می‌کند و شما مبلغ قدیمی را دارید.") },
-  { name: "lost", status: T("Lost", "قطع"), title: T("Lost server response", "گم شدن پاسخ سرور"), text: T("The booking is saved, but the response never arrives. It must not be saved twice.", "رزرو ثبت می‌شود ولی پاسخ نمی‌رسد؛ نباید دوبار ثبت شود.") },
-];
-
-type TabId = "live" | "bugs";
-const tabs = (): { id: TabId; label: string }[] => [
-  { id: "live", label: T("Errors and requests", "خطاها و درخواست‌ها") },
-  { id: "bugs", label: T("Code before and after", "کد قبل و بعد") },
-];
-
-export function ApiConsole({ state, open, onToggle }: { state: BookingState; open: boolean; onToggle: () => void }) {
-  const [tab, setTab] = useState<TabId>("live");
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={onToggle}
-        className="fixed bottom-24 start-4 z-30 flex min-h-12 items-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-white shadow-lift transition-transform hover:-translate-y-0.5 lg:bottom-5"
-      >
-        <Terminal className="size-5" aria-hidden />
-        <span className="sm:hidden">{T("API console", "کنسول API")}</span>
-        <span className="max-sm:hidden">{T("Laravel API simulator and error log", "کنسول شبیه‌ساز API لاراول و لاگ خطاها")}</span>
-      </button>
-    );
-  }
+export function ApiConsole({ state, tab, onTab: setTab, onClose }: { state: BookingState; tab: InspectorTab; onTab: (tab: InspectorTab) => void; onClose: () => void }) {
+  const list = useRef<HTMLDivElement>(null);
 
   return (
-    <section data-console aria-label={T("API console", "کنسول API")} className="fixed inset-x-0 bottom-0 z-40 flex h-(--console-height) animate-rise flex-col rounded-t-2xl bg-night text-slate-100 shadow-lift">
-      <header className="flex items-center gap-1 border-b border-night-line px-3 sm:px-5">
-        <div role="tablist" aria-label={T("Console sections", "بخش‌های کنسول")} className="flex flex-1">
-          {tabs().map(({ id, label }) => (
-            <button key={id} type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={tab === id} onClick={() => setTab(id)} className="min-h-12 border-b-2 border-transparent px-3 text-sm font-semibold text-slate-300 hover:text-white aria-selected:border-emerald-400 aria-selected:text-white">
+    <section
+      data-console
+      aria-label={T("System & Security Inspector", "بازرس سیستم و امنیت")}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
+        const at = buttons.indexOf(event.target as HTMLButtonElement);
+        if (at < 0) return;
+        const next = (at + (event.key === T("ArrowRight", "ArrowLeft") ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next].focus();
+        setTab(inspectorTabs()[next].id);
+      }}
+      className="screen-only fixed inset-x-0 bottom-0 z-40 flex h-(--console-height) animate-rise flex-col rounded-t-2xl bg-night text-slate-100 shadow-lift"
+    >
+      <header className="flex items-center gap-1 border-b border-night-line px-1 sm:px-5">
+        <p className="me-3 text-sm font-bold max-lg:hidden"><span aria-hidden dir="ltr" className="font-mono text-emerald-300">&gt;_</span> {T("System & Security Inspector", "بازرس سیستم و امنیت")}</p>
+        <div ref={list} role="tablist" aria-label={T("Inspector sections", "بخش‌های بازرس")} className="flex min-w-0 flex-1 overflow-x-auto">
+          {inspectorTabs().map(({ id, label }) => (
+            <button key={id} type="button" role="tab" autoFocus={tab === id} tabIndex={tab === id ? 0 : -1} id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={tab === id} onClick={() => setTab(id)} className="min-h-12 shrink-0 border-b-2 border-transparent px-3 text-sm font-semibold text-slate-300 -outline-offset-2 hover:text-white aria-selected:border-emerald-400 aria-selected:text-white">
               {label}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onToggle} aria-label={T("Close console", "بستن کنسول")} className="grid size-11 place-items-center rounded-full hover:bg-white/10">
+        <button type="button" onClick={onClose} aria-label={T("Close inspector", "بستن بازرس")} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10">
           <X className="size-5" aria-hidden />
         </button>
       </header>
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
-        {tab === "live" ? <LiveTab state={state} /> : <BugsTab state={state} />}
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className={`min-h-0 flex-1 overflow-y-auto ${tab === "live" ? "lg:overflow-hidden" : ""}`}>
+        {tab === "trace" && <TraceTab state={state} />}
+        {tab === "live" && <LiveTab state={state} />}
+        {tab === "bugs" && <BugsTab state={state} />}
+        {tab === "audit" && <AuditTab />}
       </div>
     </section>
   );
+}
+
+const clock = (at: number) => new Intl.DateTimeFormat(T("en-US", "fa-IR"), { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(at);
+
+/** The shared trace viewer of the portfolio demos, fed with the requests of this page. */
+function TraceTab({ state: { log, clearLog } }: { state: BookingState }) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<Mounted | null>(null);
+  const current = useRef({ log, clearLog });
+
+  useEffect(() => {
+    view.current = getKit().mountTrace(host.current!, {
+      list: () => current.current.log.map(wire).map((one): TraceEntry => ({ ...one, at: clock(one.at), responseBody: shorten(one.responseBody) })),
+      clear: () => current.current.clearLog(), file: "villa-api-trace.json", baseUrl: "https://api.example.com",
+    });
+  }, []);
+  useEffect(() => {
+    current.current = { log, clearLog };
+    view.current?.refresh();
+  }, [log, clearLog]);
+
+  return <div ref={host} className="p-4" />;
+}
+
+function AuditTab() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    getKit().mountAudit(host.current!);
+  }, []);
+  return <div ref={host} className="p-4" />;
 }
 
 function LiveTab({ state }: { state: BookingState }) {
@@ -68,7 +90,7 @@ function LiveTab({ state }: { state: BookingState }) {
       <div className="border-night-line p-4 lg:overflow-y-auto lg:border-e">
         {state.hasSimulator ? (
           <>
-            <p className="mb-3 text-xs text-slate-300">{T("Each button causes a real failure on the simulated server. Watch how the page and its requests respond.", "هر دکمه یک خطای واقعی در سرور شبیه‌سازی‌شده می‌سازد. واکنش صفحه و درخواست‌ها را ببینید.")}{T(" Amounts in the API are in Iranian toman; the page shows them in US dollars at a fixed sample rate.", "")}</p>
+            <p className="mb-3 text-xs text-slate-300">{T("Each button causes a real failure on the simulated server. Watch how the page and its requests respond.", "هر دکمه یک خطای واقعی در سرور شبیه‌سازی‌شده می‌سازد. واکنش صفحه و درخواست‌ها را ببینید.")}</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {scenarios().map(({ name, status, title, text }) => (
                 <button
@@ -102,7 +124,7 @@ function LiveTab({ state }: { state: BookingState }) {
         </div>
         {state.log.length === 0 && <p className="rounded-xl border border-dashed border-night-line p-6 text-center text-sm text-slate-300">{T("No requests yet. Choose dates or run a failure.", "هنوز درخواستی نیست. تاریخ انتخاب کنید یا یک خطا را اجرا کنید.")}</p>}
         <ul className="grid gap-1.5" dir="ltr">
-          {state.log.map((exchange) => (
+          {state.log.map(wire).map((exchange) => (
             <Entry key={exchange.id} exchange={exchange} open={openId === exchange.id} onToggle={() => setOpenId(openId === exchange.id ? null : exchange.id)} />
           ))}
         </ul>

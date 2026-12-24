@@ -4,7 +4,7 @@ A villa reservation system that shows how double bookings happen and how to prev
 
 **[Open the live demo](https://adelehshafi.github.io/villa-booking-demo/)** · [Persian version](https://adelehshafi.github.io/villa-booking-demo/?lang=fa) · [Persian README](README.fa.md)
 
-> **Status:** Client-side interactive demo. No live backend or payments connected. This repository also contains the Laravel API and its tests, which you can run locally. The villa, host, rating, and prices are made up.
+> **Status:** Client-side interactive demo. No live backend or payments connected. This repository also contains the Laravel API and its tests, which you can run locally. The villa, guests, and prices are made up.
 
 ![The villa page](docs/villa.jpg)
 
@@ -14,12 +14,13 @@ A double booking costs a host a refund, a bad review, and sometimes a guest with
 
 ## Try it in 60 seconds
 
-1. Open **Laravel API simulator and error log**.
-2. Run **Simultaneous booking conflict** and watch the later request receive `409`.
-3. Open the **Code before and after** tab to compare the cause with the fix.
+1. Open **System & Security Inspector** in the bottom bar, then **Failure simulator**.
+2. Run **Simultaneous booking conflict** and watch the later request receive `409`. The other scenarios cover `401`, `403`, `419`, `422`, `429`, a price change, and a lost response.
+3. Open the **Code diff** tab to compare the cause with the fix.
 4. Select dates in the calendar and check the nightly prices and total.
 5. Turn on **Host mode**, close a night, and check it in the guest calendar.
-6. Switch to Persian with the **فارسی** button. The calendar changes to Jalali.
+6. Press **FA**. The page becomes an Iranian listing with a Jalali calendar, tomans, and local payment names. Your dates and form stay.
+7. Press **Ctrl+K** (or **⌘K**) for the command palette, or start the one-minute tour.
 
 ## Architecture and edge cases
 
@@ -31,6 +32,8 @@ The live page simulates the API. The Laravel code and tests below are in this re
 | A lost connection creates two bookings | Every retry reuses one `Idempotency-Key` | First result stored on the server ([test](backend/tests/Feature/BookingApiTest.php)) |
 | The check-out day is charged | Nights are a range that excludes check-out | Shared pricing cases for both sides ([test](backend/tests/Feature/PricingTest.php)) |
 | The price changes before payment | A different total returns `409` | Server compares the expected total ([test](backend/tests/Feature/BookingApiTest.php)) |
+| A script floods the booking form | The demo blocks it with `403` | A web server or firewall rule in front of the application |
+| Price checks come too fast | The button counts down for `Retry-After` and tries again | Rate limits per type of request ([test](backend/tests/Feature/HostCalendarTest.php)) |
 | An expired session clears the form | After `419`, the token is refreshed and the request repeated once | Same behaviour in the client ([test](frontend/tests/lib.test.ts)) |
 
 `ConcurrentBookingTest.php` is the included concurrency reference test. It uses eight real PHP processes on SQLite. The lock is written for MySQL and PostgreSQL too, but it should also be tested there before production use.
@@ -56,7 +59,7 @@ Retry with the same Idempotency-Key --> the first result is returned
 | Host mode is open for the demo | Real sign-in and permissions |
 | Limits and session errors are simulated | Server rate limits, secret storage, and monitoring |
 
-The demo has not had a formal accessibility or security audit.
+**Live self-audit** in the Inspector reads the open page and reports what it finds. It is not a certificate, and the demo has not had a formal accessibility or security audit.
 
 ## Local preview
 
@@ -83,7 +86,7 @@ npm run dev
 
 ## Credits
 
-Photos are from [Pixabay](https://pixabay.com), with photographers listed in [credits.json](frontend/public/photos/credits.json). The Vazirmatn font is used under the OFL license.
+Photos are from [Pixabay](https://pixabay.com), with photographers listed in [credits.json](frontend/public/photos/credits.json). The Plus Jakarta Sans, JetBrains Mono, and Vazirmatn fonts are used under the OFL license.
 
 ## Related demos and contact
 
